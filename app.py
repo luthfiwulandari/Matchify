@@ -3,7 +3,20 @@ import pandas as pd
 import numpy as np
 import onnxruntime as rt
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None
+
+def get_wib_timestamp():
+    if ZoneInfo is not None:
+        try:
+            return datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+    return datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M:%S")
 
 # --- 1. KONFIGURASI HALAMAN STREAMLIT ---
 st.set_page_config(
@@ -123,7 +136,7 @@ def save_prediction(customer_id, plan_type, device_brand, avg_data_usage_gb, pct
             top_recommendation, confidence
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
-        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        get_wib_timestamp(),
         customer_id if customer_id else "BARU",
         plan_type,
         device_brand,
@@ -292,13 +305,6 @@ emoji_map = {
 }
 
 def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_names=None):
-    """
-    Memilih paket dari katalog_telkomsel_indonesia_2026.csv yang harga & kuotanya
-    PALING SESUAI dengan inputan user.
-    Dilengkapi mekanisme anti-mismatch: jika seluruh paket di kategori prediksi AI
-    harganya jauh di bawah pengeluaran user (misal Rp 17rb untuk pengeluaran Rp 500rb),
-    sistem otomatis mencari alternatif terbaik dari seluruh katalog.
-    """
     if used_package_names is None:
         used_package_names = set()
 
@@ -313,7 +319,6 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
         d = df_in.copy()
         d["price_diff"] = (d["harga"].astype(float) - target_spend).abs()
         d["gb_diff"] = (d["volume_kuota_gb"].astype(float) - target_gb).abs()
-        # Normalisasi jarak sederhana (Weighted Manhattan Distance): Rp 10.000 ~ 5 GB
         d["match_score"] = (d["price_diff"] / 10000.0) + (d["gb_diff"] / 5.0)
         return d
 
@@ -329,12 +334,10 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
         max_price_in_cat = float(subset_scored["harga"].max())
         max_gb_in_cat = float(subset_scored["volume_kuota_gb"].max())
 
-        # Anti-mismatch: jika pengeluaran & kuota user jauh melampaui kapasitas maksimum kategori
         is_price_mismatch = (target_spend >= 100000) and (max_price_in_cat < target_spend * 0.4)
         is_gb_mismatch = (target_gb >= 30.0) and (max_gb_in_cat < target_gb * 0.4)
 
         if is_price_mismatch or is_gb_mismatch:
-            # Cari di seluruh katalog agar tetap relevan dengan pengeluaran & kuota user
             global_pool = catalog_df[~catalog_df["nama_paket"].isin(used_package_names)].copy()
             if global_pool.empty:
                 global_pool = catalog_df.copy()
@@ -343,11 +346,9 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
 
     scored = score_df(subset)
 
-    # Jika input serba 0 / sangat kecil, selalu ambil harga termurah & kuota terkecil
     if target_spend <= 15000 and target_gb <= 2.0:
         chosen = scored.sort_values(by=["harga", "volume_kuota_gb"], ascending=[True, True]).iloc[0]
     else:
-        # Hindari duplikat paket antar kartu Top-5 sebisa mungkin
         non_dup = scored[~scored["nama_paket"].isin(used_package_names)]
         pool = non_dup if not non_dup.empty else scored
         chosen = pool.sort_values(by=["match_score", "harga"], ascending=[True, True]).iloc[0]
@@ -402,7 +403,6 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     safe_data_usage = max(float(avg_data_usage_gb), 0.5)
     normalized_video_usage = float(pct_video_usage) / 100.0 if float(pct_video_usage) > 1.0 else float(pct_video_usage)
 
-    # Susun input per fitur sesuai pipeline skl2onnx di rf_telco_recommendation.onnx
     inputs = {
         "plan_type": np.array([[str(plan_type)]], dtype=object),
         "device_brand": np.array([[str(brand_device)]], dtype=object),
@@ -419,13 +419,11 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     outputs = onnx_session.run(None, inputs)
     raw_probs = outputs[1][0]
 
-    # Dukung output probabilitas berbentuk dict (default skl2onnx) maupun list/array
     if isinstance(raw_probs, dict):
         sorted_classes = sorted(raw_probs.items(), key=lambda x: x[1], reverse=True)
     else:
         sorted_classes = sorted([(i, prob) for i, prob in enumerate(raw_probs)], key=lambda x: x[1], reverse=True)
 
-    # Konversi ke list (pkg_name, prob)
     ranked_list = []
     for class_key, prob in sorted_classes:
         if isinstance(class_key, str):
@@ -434,14 +432,12 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
             p_name = labels_mapping.get(int(class_key), "General Offer")
         ranked_list.append((p_name, float(prob)))
 
-    # Jika input serba 0 / sangat rendah, pastikan paket hemat/kecil diprioritaskan di atas
     if is_ultra_low:
         low_priority = {"Data Booster": 0, "Voice Bundle": 1, "Streaming Partner Pack": 2, "General Offer": 3}
         ranked_list.sort(key=lambda x: (low_priority.get(x[0], 9), -x[1]))
 
     top_5_recommendations = ranked_list[:5]
 
-    # Simpan rekomendasi peringkat #1 ke database SQLite
     top1_pkg_name, top1_prob = top_5_recommendations[0]
     try:
         save_prediction(
@@ -471,11 +467,7 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
         if chosen_name:
             used_package_names.add(chosen_name)
 
-        # Ubah label badge agar jujur & tidak membingungkan saat input serba 0
-        if is_ultra_low:
-            badge_text = "Rekomendasi Hemat"
-        else:
-            badge_text = f"Probabilitas: {prob*100:.1f}%"
+        badge_text = "Rekomendasi Hemat" if is_ultra_low else f"Probabilitas: {prob*100:.1f}%"
 
         st.markdown(f"""
             <div class="matchify-card">
@@ -493,7 +485,7 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
             </div>
         """, unsafe_allow_html=True)
 
-# --- 4. NAVIGASI TAB (REKOMENDASI, KATALOG HARGA, & RIWAYAT PREDIKSI) ---
+# --- 4. NAVIGASI TAB ---
 tab_rekomendasi, tab_katalog, tab_riwayat = st.tabs([
     "🚀 Generate Rekomendasi",
     "📋 Katalog Harga Paket",
@@ -504,7 +496,6 @@ tab_rekomendasi, tab_katalog, tab_riwayat = st.tabs([
 with tab_rekomendasi:
     st.markdown('<div class="section-title">GENERATE OFFER RECOMMENDATION</div>', unsafe_allow_html=True)
 
-    # Langkah 1: Input / Cek Customer ID
     with st.container(border=True):
         st.markdown("#### 1. Cek ID Pelanggan")
         col_id, col_btn = st.columns([3, 1])
@@ -521,14 +512,12 @@ with tab_rekomendasi:
     user_found = False
     user_row = None
 
-    # Cek di CSV terlebih dahulu
     if cust_id_clean and not customer_df.empty:
         matched = customer_df[customer_df["customer_id"] == cust_id_clean]
         if not matched.empty:
             user_found = True
             user_row = matched.iloc[0]
 
-    # Jika tidak ada di CSV, cek di SQLite (matchify.db)
     if not user_found and cust_id_clean:
         try:
             conn = sqlite3.connect(DB_PATH)
@@ -545,7 +534,6 @@ with tab_rekomendasi:
         except Exception:
             pass
 
-    # SKENARIO A: ID DITEMUKAN DI DATABASE (CSV / SQLITE)
     if user_found:
         st.success(f"✅ ID Pelanggan **{cust_id_clean}** ditemukan! Data perilaku otomatis dimuat dari sistem.")
         with st.expander("Lihat Profil Data Pelanggan", expanded=True):
@@ -566,7 +554,6 @@ with tab_rekomendasi:
                 customer_id=cust_id_clean
             )
 
-        # Form Pre-filled jika ada perubahan kebiasaan pelanggan
         with st.expander("✏️ Ada perubahan kebiasaan? Perbarui Data Profil"):
             plan_options = ["Prepaid", "Postpaid"]
             current_plan = str(user_row.get("plan_type", "Prepaid"))
@@ -581,14 +568,12 @@ with tab_rekomendasi:
 
             with st.form("update_existing_form"):
                 col_u1, col_u2 = st.columns(2)
-
                 with col_u1:
                     u_plan_type = st.selectbox("Payment Type (Prabayar/Pascabayar):", plan_options, index=plan_idx)
                     u_avg_data_usage_gb = st.number_input("Average Data Usage (GB):", min_value=0.0, value=float(user_row.get("avg_data_usage_gb", 5.0)), step=0.5)
                     u_avg_call_duration = st.number_input("Average call duration (minutes):", min_value=0.0, value=float(user_row.get("avg_call_duration", 10.0)), step=1.0)
                     u_monthly_spend = st.number_input("Monthly Expenses (Rp):", min_value=0, value=int(float(user_row.get("monthly_spend", 100000))), step=10000)
                     u_travel_score = st.number_input("Travel Score (0.0 - 1.0):", min_value=0.0, max_value=1.0, value=min(max(float(user_row.get("travel_score", 0.2)), 0.0), 1.0), step=0.01)
-
                 with col_u2:
                     u_brand_device = st.selectbox("Device brand:", brand_options, index=brand_idx)
                     u_pct_video_usage = st.number_input("Video usage percentage (0-100):", min_value=0.0, max_value=100.0, value=min(max(display_video, 0.0), 100.0), step=1.0)
@@ -614,7 +599,6 @@ with tab_rekomendasi:
                     customer_id=cust_id_clean
                 )
 
-    # SKENARIO B: ID BELUM TERDAFTAR / KOSONG -> TAMPILKAN FORM MANUAL
     else:
         if cust_id_clean:
             st.info(f"ℹ️ ID **{cust_id_clean}** belum terdaftar di sistem. Silakan lengkapi form profil di bawah ini untuk mendapatkan rekomendasi.")
@@ -624,14 +608,12 @@ with tab_rekomendasi:
         with st.form("recommendation_form"):
             st.markdown("#### 2. Form Data Profil Pelanggan Baru")
             col1, col2 = st.columns(2)
-
             with col1:
                 plan_type = st.selectbox("Payment Type (Prabayar/Pascabayar):", ["Prepaid", "Postpaid"])
                 avg_data_usage_gb = st.number_input("Average Data Usage (GB):", min_value=0.0, value=None, step=0.5, placeholder="Contoh: 5.0")
                 avg_call_duration = st.number_input("Average call duration (minutes):", min_value=0.0, value=None, step=1.0, placeholder="Contoh: 10.0")
                 monthly_spend = st.number_input("Monthly Expenses (Rp):", min_value=0, value=None, step=10000, placeholder="Contoh: 100000")
                 travel_score = st.number_input("Travel Score (0.0 - 1.0):", min_value=0.0, max_value=1.0, value=None, step=0.01, placeholder="Contoh: 0.28")
-
             with col2:
                 brand_device = st.selectbox("Device brand:", ["Samsung", "Xiaomi", "Apple", "Oppo", "Vivo", "Realme", "Huawei"])
                 pct_video_usage = st.number_input("Video usage percentage (0-100):", min_value=0.0, max_value=100.0, value=None, step=1.0, placeholder="Contoh: 40")
@@ -654,21 +636,50 @@ with tab_rekomendasi:
                 customer_id=cust_id_clean if cust_id_clean else "BARU"
             )
 
-# === TAB 2: KATALOG HARGA PAKET ===
+# === TAB 2: KATALOG HARGA PAKET (MENAMPILKAN PENUH 55 PAKET DARI CSV) ===
 with tab_katalog:
     st.markdown('<div class="section-title">KATALOG HARGA & BENEFIT PAKET</div>', unsafe_allow_html=True)
-    cols = st.columns(3)
-    for idx, (pkg_key, info) in enumerate(package_details.items()):
-        with cols[idx % 3]:
-            st.markdown(f"""
-                <div class="catalog-card">
-                    <h4 style="color: #1F2937; margin-top: 0; font-size: 16px;">{info['title']}</h4>
-                    <p style="color: #606376; font-size: 17px; font-weight: bold; margin: 6px 0;">💰 {info['price']}</p>
-                    <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">📦 <b>Kuota:</b> {info['quota']}</p>
-                    <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">⏰ <b>Masa Aktif:</b> {info['time']}</p>
-                    <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">✨ {info['benefit']}</p>
-                </div>
-            """, unsafe_allow_html=True)
+
+    if not catalog_df.empty:
+        kategori_list = ["Semua Kategori"] + sorted(catalog_df["target_offer"].dropna().astype(str).unique().tolist())
+        pilih_kat = st.selectbox("Filter Kategori:", kategori_list)
+        filtered_cat = catalog_df if pilih_kat == "Semua Kategori" else catalog_df[catalog_df["target_offer"].astype(str) == pilih_kat]
+        st.caption(f"Menampilkan **{len(filtered_cat)}** dari **{len(catalog_df)}** paket resmi katalog Telkomsel 2026.")
+
+        cols = st.columns(3)
+        for idx, (_, row) in enumerate(filtered_cat.iterrows()):
+            csv_cat = str(row["target_offer"])
+            model_cat = csv_to_model_offer.get(csv_cat, csv_cat)
+            icon = emoji_map.get(model_cat, "📦")
+            harga_fmt = f"Rp {int(row['harga']):,}".replace(",", ".")
+            kuota_val = float(row["volume_kuota_gb"])
+            kuota_str = f"{kuota_val:g} GB" if kuota_val > 0 else "Khusus Telepon / Menit"
+            masa_str = f"{int(row['masa_aktif'])} Hari ({row['tipe_waktu']})"
+
+            with cols[idx % 3]:
+                st.markdown(f"""
+                    <div class="catalog-card">
+                        <h4 style="color: #1F2937; margin-top: 0; font-size: 16px;">{icon} {csv_cat} — {row['nama_paket']}</h4>
+                        <p style="color: #606376; font-size: 17px; font-weight: bold; margin: 6px 0;">💰 {harga_fmt}</p>
+                        <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">📦 <b>Kuota:</b> {kuota_str}</p>
+                        <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">⏰ <b>Masa Aktif:</b> {masa_str}</p>
+                        <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">✨ {row['keunggulan']} (Sumber: {row['sumber_data']})</p>
+                    </div>
+                """, unsafe_allow_html=True)
+    else:
+        st.info("File 'katalog_telkomsel_indonesia_2026.csv' tidak ditemukan. Menampilkan 9 paket ringkas fallback.")
+        cols = st.columns(3)
+        for idx, (pkg_key, info) in enumerate(package_details.items()):
+            with cols[idx % 3]:
+                st.markdown(f"""
+                    <div class="catalog-card">
+                        <h4 style="color: #1F2937; margin-top: 0; font-size: 16px;">{info['title']}</h4>
+                        <p style="color: #606376; font-size: 17px; font-weight: bold; margin: 6px 0;">💰 {info['price']}</p>
+                        <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">📦 <b>Kuota:</b> {info['quota']}</p>
+                        <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">⏰ <b>Masa Aktif:</b> {info['time']}</p>
+                        <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">✨ {info['benefit']}</p>
+                    </div>
+                """, unsafe_allow_html=True)
 
 # === TAB 3: RIWAYAT PREDIKSI (LOG SQLITE) ===
 with tab_riwayat:
