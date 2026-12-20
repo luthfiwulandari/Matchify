@@ -13,7 +13,6 @@ st.set_page_config(
 # --- STYLING CSS KUSTOM (LATAR BELAKANG PUTIH BERSIH) ---
 st.markdown("""
     <style>
-    /* Mengatur background utama halaman menjadi putih bersih */
     .stApp {
         background-color: #FFFFFF;
     }
@@ -21,7 +20,6 @@ st.markdown("""
         padding-top: 1rem;
         background-color: #FFFFFF;
     }
-    /* Header Utama dengan warna #606376 */
     .matchify-header {
         background-color: #606376;
         padding: 22px;
@@ -31,29 +29,35 @@ st.markdown("""
         font-weight: bold;
         letter-spacing: 1px;
         border-radius: 0px 0px 10px 10px;
-        margin-bottom: 25px;
+        margin-bottom: 20px;
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
     }
-    /* Sub-Judul Section */
     .section-title {
         text-align: center;
         color: #606376;
         font-size: 22px;
         font-weight: 700;
-        margin-bottom: 25px;
+        margin-bottom: 18px;
         letter-spacing: 0.5px;
     }
-    /* Kotak Kartu Hasil Rekomendasi di atas background putih */
     .matchify-card {
         background-color: #F8FAFC;
-        padding: 22px;
+        padding: 20px;
         border-radius: 14px;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.04);
         border-left: 7px solid #606376;
         border-top: 1px solid #E2E8F0;
         border-right: 1px solid #E2E8F0;
         border-bottom: 1px solid #E2E8F0;
+    }
+    .catalog-card {
+        background-color: #F8FAFC;
+        padding: 18px;
+        border-radius: 12px;
+        margin-bottom: 14px;
+        border: 1px solid #E2E8F0;
+        height: 100%;
     }
     .badge-rank {
         background-color: #E2E8F0;
@@ -75,20 +79,33 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# --- RENDER HEADER & SUB-JUDUL ---
+# --- RENDER HEADER ---
 st.markdown('<div class="matchify-header">Matchify</div>', unsafe_allow_html=True)
-st.markdown('<div class="section-title">GENERATE OFFER RECOMMENDATION</div>', unsafe_allow_html=True)
 
-# --- 2. LOAD MODEL ONNX ---
+# --- 2. LOAD MODEL ONNX & DATA PELANGGAN (OPSIONAL) ---
 @st.cache_resource
 def load_onnx_model():
-    session = rt.InferenceSession("rf_telco_recommendation.onnx")
-    return session
+    return rt.InferenceSession("rf_telco_recommendation.onnx")
+
+@st.cache_data
+def load_customer_db():
+    # Ganti nama file ini jika dataset kamu berbeda, atau biarkan kosong untuk simulasi
+    try:
+        df = pd.read_csv("ac-01_telco_customer_behavior_mock_data.csv")
+        if "customer_id" in df.columns:
+            df["customer_id"] = df["customer_id"].astype(str).str.strip().str.upper()
+            return df
+    except Exception:
+        pass
+    return pd.DataFrame()
 
 try:
     onnx_session = load_onnx_model()
 except Exception as e:
+    onnx_session = None
     st.error(f"Gagal memuat model ONNX. Pastikan file 'rf_telco_recommendation.onnx' ada di folder yang sama! Error: {e}")
+
+customer_df = load_customer_db()
 
 # --- 3. KAMUS DETAIL REKOMENDASI PAKET (HARGA RESMI PASTI) ---
 package_details = {
@@ -178,35 +195,12 @@ labels_mapping = {
     8: "Voice Bundle"
 }
 
-# --- 4. FORM INPUT UTAMA (2 KOLOM SEJAJAR, KOSONG DENGAN PLACEHOLDER) ---
-with st.form("recommendation_form"):
-    col1, col2 = st.columns(2)
+# --- FUNGSI PREDIKSI & TAMPILKAN HASIL ---
+def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count):
+    if onnx_session is None:
+        st.error("Model ONNX belum dimuat.")
+        return
 
-    with col1:
-        plan_type = st.selectbox("Payment Type (Prabayar/Pascabayar):", ["Prepaid", "Postpaid"])
-        avg_data_usage_gb = st.number_input("Average Data Usage (GB):", min_value=0.0, value=None, step=0.5, placeholder="Contoh: 5.0")
-        avg_call_duration = st.number_input("Average call duration (minutes):", min_value=0.0, value=None, step=1.0, placeholder="Contoh: 10.0")
-        monthly_spend = st.number_input("Monthly Expenses (Rp):", min_value=0, value=None, step=10000, placeholder="Contoh: 100000")
-        travel_score = st.number_input("Travel Score (0.0 - 1.0):", min_value=0.0, max_value=1.0, value=None, step=0.01, placeholder="Contoh: 0.28")
-
-    with col2:
-        brand_device = st.selectbox("Device brand:", ["Samsung", "Xiaomi", "Apple", "Oppo", "Vivo", "Realme", "Huawei"])
-        pct_video_usage = st.number_input("Video usage percentage (0-100):", min_value=0.0, max_value=100.0, value=None, step=1.0, placeholder="Contoh: 40")
-        sms_freq = st.number_input("SMS Frequency:", min_value=0, value=None, step=1, placeholder="Contoh: 15")
-        topup_freq = st.number_input("Topup Frequency:", min_value=0, value=None, step=1, placeholder="Contoh: 3")
-        complaint_count = st.number_input("Jumlah Keluhan:", min_value=0, value=None, step=1, placeholder="Contoh: 0")
-
-    st.markdown("")
-    submitted = st.form_submit_button("🚀 Generate Top-5 Recommendations", use_container_width=True)
-
-# --- 5. PROSES PREDIKSI & PENANGANAN ANOMALI (CLIPPING & SANITY CHECK) ---
-if submitted:
-    # Validasi jika ada input yang masih kosong
-    if None in [avg_data_usage_gb, avg_call_duration, monthly_spend, travel_score, pct_video_usage, sms_freq, topup_freq, complaint_count]:
-        st.warning("⚠️ Mohon isi semua kolom data terlebih dahulu sebelum melakukan generate rekomendasi!")
-        st.stop()
-
-    # Deteksi anomali untuk peringatan visual
     anomalies = []
     if monthly_spend < 10000:
         anomalies.append("💰 Pengeluaran bulanan (Monthly Expenses) terlalu kecil dari batas wajar normal.")
@@ -214,15 +208,12 @@ if submitted:
         anomalies.append("📊 Penggunaan data 0 GB tetapi persentase video tinggi (tidak konsisten).")
 
     if anomalies:
-        with st.container():
-            st.warning("⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n" + "\n".join([f"- {a}" for a in anomalies]) + "\n\n_Sistem telah melakukan penyesuaian otomatis (clipping) pada batas wajar agar hasil prediksi model Random Forest tetap optimal._")
+        st.warning("⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n" + "\n".join([f"- {a}" for a in anomalies]) + "\n\n_Sistem melakukan penyesuaian otomatis (clipping) pada batas wajar agar hasil prediksi tetap optimal._")
 
-    # Terapkan Clipping / Batas Wajar Otomatis
-    safe_monthly_spend = max(monthly_spend, 10000.0)
-    safe_data_usage = max(avg_data_usage_gb, 0.5)
-    normalized_video_usage = pct_video_usage / 100.0 if pct_video_usage > 1.0 else pct_video_usage
+    safe_monthly_spend = max(float(monthly_spend), 10000.0)
+    safe_data_usage = max(float(avg_data_usage_gb), 0.5)
+    normalized_video_usage = float(pct_video_usage) / 100.0 if float(pct_video_usage) > 1.0 else float(pct_video_usage)
 
-    # Struktur 11 fitur sesuai training model ONNX
     encoded_input = pd.DataFrame(0.0, index=[0], columns=[
         'avg_data_usage_gb', 'pct_video_usage', 'avg_call_duration', 'sms_freq',
         'monthly_spend', 'topup_freq', 'travel_score', 'complaint_count', 'avg_similarity',
@@ -231,12 +222,12 @@ if submitted:
 
     encoded_input['avg_data_usage_gb'] = safe_data_usage
     encoded_input['pct_video_usage'] = normalized_video_usage
-    encoded_input['avg_call_duration'] = avg_call_duration
-    encoded_input['sms_freq'] = sms_freq
+    encoded_input['avg_call_duration'] = float(avg_call_duration)
+    encoded_input['sms_freq'] = float(sms_freq)
     encoded_input['monthly_spend'] = safe_monthly_spend
-    encoded_input['topup_freq'] = topup_freq
-    encoded_input['travel_score'] = travel_score
-    encoded_input['complaint_count'] = complaint_count
+    encoded_input['topup_freq'] = float(topup_freq)
+    encoded_input['travel_score'] = float(travel_score)
+    encoded_input['complaint_count'] = float(complaint_count)
     encoded_input['avg_similarity'] = 0.5
 
     if plan_type == "Prepaid":
@@ -245,23 +236,20 @@ if submitted:
         encoded_input['brand_device_Xiaomi'] = 1.0
 
     X_infer = encoded_input.to_numpy(dtype=np.float32)
-
     input_name = onnx_session.get_inputs()[0].name
     outputs = onnx_session.run(None, {input_name: X_infer})
-    
-    probabilities = outputs[1][0] 
-    class_probs = [(i, prob) for i, prob in enumerate(probabilities)]
-    sorted_classes = sorted(class_probs, key=lambda x: x[1], reverse=True)
+
+    probabilities = outputs[1][0]
+    sorted_classes = sorted([(i, prob) for i, prob in enumerate(probabilities)], key=lambda x: x[1], reverse=True)
     top_5_recommendations = sorted_classes[:5]
 
     st.success("Analisis Berhasil Dilakukan!")
     st.markdown("### 🏆 Top-5 Rekomendasi Paket untuk Anda")
-    
-    # Menampilkan Top-5 langsung terbuka dengan kartu yang selaras
+
     for rank, (class_idx, prob) in enumerate(top_5_recommendations, 1):
         pkg_name = labels_mapping.get(int(class_idx), "General Offer")
         details = package_details.get(pkg_name, package_details["General Offer"])
-        
+
         st.markdown(f"""
             <div class="matchify-card">
                 <div>
@@ -278,6 +266,111 @@ if submitted:
             </div>
         """, unsafe_allow_html=True)
 
-# --- 6. FOOTER ---
+# --- 4. NAVIGASI TAB (REKOMENDASI & KATALOG HARGA) ---
+tab_rekomendasi, tab_katalog = st.tabs(["🚀 Generate Rekomendasi", "📋 Katalog Harga Paket"])
+
+# === TAB 1: INPUT CUSTOMER ID & FORM ===
+with tab_rekomendasi:
+    st.markdown('<div class="section-title">GENERATE OFFER RECOMMENDATION</div>', unsafe_allow_html=True)
+
+    # Langkah 1: Input / Cek Customer ID
+    with st.container(border=True):
+        st.markdown("#### 1. Cek ID Pelanggan")
+        col_id, col_btn = st.columns([3, 1])
+        with col_id:
+            customer_id_input = st.text_input(
+                "Masukkan Customer ID:",
+                placeholder="Contoh: C00001 (kosongkan atau isi ID baru jika belum terdaftar)",
+                label_visibility="collapsed"
+            )
+        with col_btn:
+            cek_id_btn = st.button("🔍 Cek ID", use_container_width=True)
+
+    cust_id_clean = customer_id_input.strip().upper()
+    user_found = False
+    user_row = None
+
+    if cust_id_clean and not customer_df.empty:
+        matched = customer_df[customer_df["customer_id"] == cust_id_clean]
+        if not matched.empty:
+            user_found = True
+            user_row = matched.iloc[0]
+
+    # SKENARIO A: ID DITEMUKAN DI DATABASE
+    if user_found:
+        st.success(f"✅ ID Pelanggan **{cust_id_clean}** ditemukan! Data perilaku otomatis dimuat dari sistem.")
+        with st.expander("Lihat Profil Data Pelanggan", expanded=True):
+            st.dataframe(matched, use_container_width=True, hide_index=True)
+
+        if st.button("🚀 Generate Top-5 Recommendations", use_container_width=True, key="btn_existing"):
+            predict_and_display(
+                plan_type=str(user_row.get("plan_type", "Prepaid")),
+                brand_device=str(user_row.get("brand_device", "Samsung")),
+                avg_data_usage_gb=float(user_row.get("avg_data_usage_gb", 5.0)),
+                pct_video_usage=float(user_row.get("pct_video_usage", 0.3)),
+                avg_call_duration=float(user_row.get("avg_call_duration", 10.0)),
+                sms_freq=int(user_row.get("sms_freq", 10)),
+                monthly_spend=float(user_row.get("monthly_spend", 100000)),
+                topup_freq=int(user_row.get("topup_freq", 3)),
+                travel_score=float(user_row.get("travel_score", 0.2)),
+                complaint_count=int(user_row.get("complaint_count", 0))
+            )
+
+    # SKENARIO B: ID BELUM TERDAFTAR / KOSONG -> TAMPILKAN FORM MANUAL
+    else:
+        if cust_id_clean:
+            st.info(f"ℹ️ ID **{cust_id_clean}** belum terdaftar di sistem. Silakan lengkapi form profil di bawah ini untuk mendapatkan rekomendasi.")
+        else:
+            st.info("ℹ️ Masukkan **Customer ID** di atas untuk cek otomatis, atau langsung isi **Form Profil Pelanggan** di bawah ini.")
+
+        with st.form("recommendation_form"):
+            st.markdown("#### 2. Form Data Profil Pelanggan Baru")
+            col1, col2 = st.columns(2)
+
+            with col1:
+                plan_type = st.selectbox("Payment Type (Prabayar/Pascabayar):", ["Prepaid", "Postpaid"])
+                avg_data_usage_gb = st.number_input("Average Data Usage (GB):", min_value=0.0, value=None, step=0.5, placeholder="Contoh: 5.0")
+                avg_call_duration = st.number_input("Average call duration (minutes):", min_value=0.0, value=None, step=1.0, placeholder="Contoh: 10.0")
+                monthly_spend = st.number_input("Monthly Expenses (Rp):", min_value=0, value=None, step=10000, placeholder="Contoh: 100000")
+                travel_score = st.number_input("Travel Score (0.0 - 1.0):", min_value=0.0, max_value=1.0, value=None, step=0.01, placeholder="Contoh: 0.28")
+
+            with col2:
+                brand_device = st.selectbox("Device brand:", ["Samsung", "Xiaomi", "Apple", "Oppo", "Vivo", "Realme", "Huawei"])
+                pct_video_usage = st.number_input("Video usage percentage (0-100):", min_value=0.0, max_value=100.0, value=None, step=1.0, placeholder="Contoh: 40")
+                sms_freq = st.number_input("SMS Frequency:", min_value=0, value=None, step=1, placeholder="Contoh: 15")
+                topup_freq = st.number_input("Topup Frequency:", min_value=0, value=None, step=1, placeholder="Contoh: 3")
+                complaint_count = st.number_input("Jumlah Keluhan:", min_value=0, value=None, step=1, placeholder="Contoh: 0")
+
+            st.markdown("")
+            submitted = st.form_submit_button("🚀 Generate Top-5 Recommendations", use_container_width=True)
+
+        if submitted:
+            if None in [avg_data_usage_gb, avg_call_duration, monthly_spend, travel_score, pct_video_usage, sms_freq, topup_freq, complaint_count]:
+                st.warning("⚠️ Mohon isi semua kolom data terlebih dahulu sebelum melakukan generate rekomendasi!")
+                st.stop()
+
+            predict_and_display(
+                plan_type, brand_device, avg_data_usage_gb, pct_video_usage,
+                avg_call_duration, sms_freq, monthly_spend, topup_freq,
+                travel_score, complaint_count
+            )
+
+# === TAB 2: KATALOG HARGA PAKET ===
+with tab_katalog:
+    st.markdown('<div class="section-title">KATALOG HARGA & BENEFIT PAKET</div>', unsafe_allow_html=True)
+    cols = st.columns(3)
+    for idx, (pkg_key, info) in enumerate(package_details.items()):
+        with cols[idx % 3]:
+            st.markdown(f"""
+                <div class="catalog-card">
+                    <h4 style="color: #1F2937; margin-top: 0; font-size: 16px;">{info['title']}</h4>
+                    <p style="color: #606376; font-size: 17px; font-weight: bold; margin: 6px 0;">💰 {info['price']}</p>
+                    <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">📦 <b>Kuota:</b> {info['quota']}</p>
+                    <p style="font-size: 13px; color: #4B5563; margin: 4px 0;">⏰ <b>Masa Aktif:</b> {info['time']}</p>
+                    <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">✨ {info['benefit']}</p>
+                </div>
+            """, unsafe_allow_html=True)
+
+# --- 5. FOOTER ---
 st.markdown("---")
 st.markdown("<p style='text-align: center; color: #606376; font-size: 14px;'>Matchify © 2026 • All Rights Reserved</p>", unsafe_allow_html=True)
