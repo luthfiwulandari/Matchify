@@ -424,11 +424,17 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     for rank, (pkg_name, prob) in enumerate(top_5_recommendations, 1):
         details = pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb)
 
+        # Ubah label badge agar jujur & tidak membingungkan saat input serba 0
+        if is_ultra_low:
+            badge_text = "Rekomendasi Hemat"
+        else:
+            badge_text = f"Probabilitas: {prob*100:.1f}%"
+
         st.markdown(f"""
             <div class="matchify-card">
                 <div>
                     <span class="badge-rank">Peringkat #{rank}</span>
-                    <span class="badge-score">Akurasi: {prob*100:.1f}%</span>
+                    <span class="badge-score">{badge_text}</span>
                 </div>
                 <h3 style="margin: 12px 0px 8px 0px; color: #1F2937; font-size: 18px;">{details['title']}</h3>
                 <hr style="margin: 8px 0px; border: none; border-top: 1px solid #E2E8F0;">
