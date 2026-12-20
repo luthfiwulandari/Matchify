@@ -168,78 +168,78 @@ except Exception as e:
 
 customer_df = load_customer_db()
 
-# --- 3. KAMUS DETAIL REKOMENDASI PAKET (HARGA RESMI PASTI) ---
+# --- 3. KAMUS DETAIL REKOMENDASI PAKET (BERSUMBER DARI katalog_telkomsel_indonesia_2026.csv) ---
 package_details = {
     "General Offer": {
-        "title": "🎁 General Offer (Paket Reguler Harian/Mingguan)",
+        "title": "🎁 General Offer — Super Seru 15 GB (28 Hari)",
         "price": "Rp 50.000",
-        "quota": "10 GB (All-Network)",
-        "time": "Berlaku 24 Jam (30 Hari)",
-        "benefit": "Cocok untuk penggunaan seluler standar sehari-hari (chatting & browsing ringan).",
+        "quota": "15 GB + 300 menit sesama Telkomsel",
+        "time": "28 Hari (Berlaku 24 Jam)",
+        "benefit": "Kuota internet harian/bulanan standar (outlet Rp 47.999). Sumber: telkomsel.com/promo/ssdikotamu.",
         "reasoning": "Pola penggunaan data dan pengeluaran bulanan Anda berada pada kategori reguler."
     },
     "Device Upgrade Offer": {
-        "title": "📱 Device Upgrade Offer (Bundling Smartphone)",
-        "price": "Rp 150.000 / bulan",
-        "quota": "30 GB + Unlimited Sosmed",
-        "time": "Berlaku 24 Jam + Kontrak 12 Bulan",
-        "benefit": "Diskon cicilan smartphone baru + kuota melimpah setiap bulan.",
-        "reasoning": "Merek perangkat dan tingkat pengeluaran bulanan Anda memenuhi kriteria program loyalitas perangkat."
+        "title": "📱 Device Upgrade Offer — Halo Optima Bundling (73 GB/bln)",
+        "price": "Rp 255.000",
+        "quota": "73 GB / bulan (Promo Bundling Device 6 Bulan)",
+        "time": "180 Hari (Berlaku 24 Jam)",
+        "benefit": "Promo bundling device 6 bulan Rp 255.000 dari harga normal Rp 666.000. Sumber: telkomsel.com/bundling.",
+        "reasoning": "Merek perangkat dan tingkat pengeluaran bulanan Anda memenuhi kriteria program bundling perangkat."
     },
     "Data Booster": {
-        "title": "⚡ Data Booster Pack (Tambahan Kuota Utama)",
-        "price": "Rp 25.000",
-        "quota": "15 GB Extra Kuota Cepat",
-        "time": "Berlaku 7 Hari",
-        "benefit": "Kecepatan maksimum tanpa pembagian jaringan.",
-        "reasoning": "Rata-rata penggunaan data bulanan Anda tergolong tinggi dan membutuhkan ekstra kuota."
+        "title": "⚡ Data Booster — Ketengan Utama 3.5 GB",
+        "price": "Rp 15.000",
+        "quota": "3.5 GB Kuota Utama / Ketengan",
+        "time": "1 Hari (Harian)",
+        "benefit": "Tambahan kuota cepat 3.5 GB untuk kebutuhan mendadak. Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Rata-rata penggunaan data Anda tergolong tinggi dan membutuhkan ekstra kuota cepat."
     },
     "Retention Offer": {
-        "title": "🤝 Special Retention Offer (Loyalty Bonus)",
-        "price": "Rp 70.000",
-        "quota": "25 GB + Ekstra Pulsa Telpon",
-        "time": "Berlaku 30 Hari",
-        "benefit": "Penawaran khusus untuk mencegah perpindahan operator dengan benefit berlipat.",
-        "reasoning": "Berdasarkan riwayat keluhan dan masa aktif, Anda layak mendapatkan apresiasi khusus pelanggan setia."
+        "title": "🤝 Retention Offer — Combo SAKTI 25 GB",
+        "price": "Rp 68.000",
+        "quota": "15 GB Internet + 10 GB App + 75 mnt Nelpon + 400 SMS",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Paket lengkap retensi pelanggan dengan kuota kombinasi (perkiraan tarif umum). Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Berdasarkan riwayat keluhan dan pola penggunaan, Anda layak mendapatkan penawaran loyalitas khusus."
     },
     "Top-up Promo": {
-        "title": "💳 Top-up Cashback Promo",
-        "price": "Rp 50.000 (Minimum Isi Ulang)",
-        "quota": "Bonus Kuota 20% setiap isi ulang",
-        "time": "Berlaku 7 Hari",
-        "benefit": "Cashback saldo digital dan bonus kuota aplikasi.",
-        "reasoning": "Frekuensi isi ulang Anda cukup sering dan responsif terhadap promo isi ulang."
+        "title": "💳 Upgrade Offer — Super Seru 65 GB (28 Hari)",
+        "price": "Rp 100.000",
+        "quota": "65 GB + 300 menit sesama Telkomsel",
+        "time": "28 Hari (Berlaku 24 Jam)",
+        "benefit": "Opsi upgrade kuota besar bernilai tinggi (outlet Rp 96.999). Sumber: telkomsel.com/promo/ssdikotamu.",
+        "reasoning": "Frekuensi isi ulang dan tingkat pemakaian Anda cocok untuk upgrade ke paket berkapasitas lebih besar."
     },
     "Streaming Partner Pack": {
-        "title": "🎬 Streaming Partner Pack (Entertainment)",
-        "price": "Rp 60.000",
-        "quota": "10 GB Utama + 25 GB Kuota Khusus Aplikasi Video",
-        "time": "Berlaku 30 Hari",
-        "benefit": "Gratis langganan platform streaming video populer.",
-        "reasoning": "Persentase penggunaan video Anda sangat tinggi, sangat cocok dengan paket hiburan ini."
+        "title": "🎬 Video Bundle — SurpriseDeal Nonton 20 GB",
+        "price": "Rp 50.000",
+        "quota": "20 GB + Akses Platform Video",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Termasuk ShortMax, Vision+, Prime Video, dan WeTV (promo luar Papua/Maluku Jan 2026). Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Persentase penggunaan video Anda tinggi, sangat cocok dengan paket hiburan dan streaming."
     },
     "Roaming Pass": {
-        "title": "✈️ International Roaming Pass",
-        "price": "Rp 250.000",
-        "quota": "10 GB Roaming Luar Negeri",
-        "time": "Berlaku 7 Hari",
-        "benefit": "Koneksi stabil tanpa ganti kartu saat bepergian ke luar negeri.",
-        "reasoning": "Skor perjalanan Anda menunjukkan mobilitas tinggi antar wilayah."
+        "title": "✈️ Roaming Pass — Internet RoaMAX Western 3 GB",
+        "price": "Rp 200.000",
+        "quota": "3 GB Roaming Wilayah Western",
+        "time": "3 Hari (Berlaku 24 Jam)",
+        "benefit": "Koneksi luar negeri resmi katalog RoaMAX Jan 2026 untuk wilayah Western. Sumber: assets.telkomsel.com.",
+        "reasoning": "Skor perjalanan Anda menunjukkan mobilitas tinggi antar wilayah atau luar negeri."
     },
     "Family Plan Offer": {
-        "title": "👨‍👩‍👧 Family Sharing Plan",
-        "price": "Rp 200.000 / bulan",
-        "quota": "80 GB (Dapat dibagi hingga 4 anggota keluarga)",
-        "time": "Berlaku 30 Hari",
-        "benefit": "Satu tagihan untuk seluruh anggota keluarga dengan kontrol kuota terpusat.",
-        "reasoning": "Karakteristik penggunaan bulanan Anda sangat ideal untuk pengelolaan paket kolektif keluarga."
+        "title": "👨‍👩‍👧 Family Plan — Kuota Keluarga Lite",
+        "price": "Rp 150.000",
+        "quota": "20 GB Internet + 5 GB Entertainment (s.d. 6 anggota)",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Berbagi kuota bersama hingga 6 anggota keluarga. Sumber: telkomsel.com/paket/kuotakeluarga.",
+        "reasoning": "Karakteristik penggunaan bulanan Anda ideal untuk pengelolaan paket kolektif keluarga."
     },
     "Voice Bundle": {
-        "title": "📞 Voice & Call Unlimited Bundle",
-        "price": "Rp 35.000",
-        "quota": "Unlimited Telepon ke Semua Operator + 2 GB Kuota",
-        "time": "Berlaku 30 Hari",
-        "benefit": "Bebas biaya panggilan suara lama tanpa takut pulsa habis.",
+        "title": "📞 Voice Bundle — SurpriseDeal Nelpon 1000 Menit",
+        "price": "Rp 16.000",
+        "quota": "1.000 Menit Telepon ke Semua Operator",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Promo SIMPATI Jan 2026 untuk kebutuhan panggilan intensif semua operator. Sumber: telkomsel.com/jelajah.",
         "reasoning": "Durasi panggilan rata-rata Anda lebih dominan dibandingkan penggunaan data seluler."
     }
 }
