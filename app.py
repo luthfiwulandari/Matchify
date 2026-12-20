@@ -425,6 +425,54 @@ with tab_rekomendasi:
                 customer_id=cust_id_clean
             )
 
+        # Form Pre-filled jika ada perubahan kebiasaan pelanggan
+        with st.expander("✏️ Ada perubahan kebiasaan? Perbarui Data Profil"):
+            plan_options = ["Prepaid", "Postpaid"]
+            current_plan = str(user_row.get("plan_type", "Prepaid"))
+            plan_idx = plan_options.index(current_plan) if current_plan in plan_options else 0
+
+            brand_options = ["Samsung", "Xiaomi", "Apple", "Oppo", "Vivo", "Realme", "Huawei"]
+            current_brand = str(user_row.get("brand_device", "Samsung"))
+            brand_idx = brand_options.index(current_brand) if current_brand in brand_options else 0
+
+            raw_video = float(user_row.get("pct_video_usage", 0.3))
+            display_video = raw_video * 100.0 if raw_video <= 1.0 else raw_video
+
+            with st.form("update_existing_form"):
+                col_u1, col_u2 = st.columns(2)
+
+                with col_u1:
+                    u_plan_type = st.selectbox("Payment Type (Prabayar/Pascabayar):", plan_options, index=plan_idx)
+                    u_avg_data_usage_gb = st.number_input("Average Data Usage (GB):", min_value=0.0, value=float(user_row.get("avg_data_usage_gb", 5.0)), step=0.5)
+                    u_avg_call_duration = st.number_input("Average call duration (minutes):", min_value=0.0, value=float(user_row.get("avg_call_duration", 10.0)), step=1.0)
+                    u_monthly_spend = st.number_input("Monthly Expenses (Rp):", min_value=0, value=int(float(user_row.get("monthly_spend", 100000))), step=10000)
+                    u_travel_score = st.number_input("Travel Score (0.0 - 1.0):", min_value=0.0, max_value=1.0, value=min(max(float(user_row.get("travel_score", 0.2)), 0.0), 1.0), step=0.01)
+
+                with col_u2:
+                    u_brand_device = st.selectbox("Device brand:", brand_options, index=brand_idx)
+                    u_pct_video_usage = st.number_input("Video usage percentage (0-100):", min_value=0.0, max_value=100.0, value=min(max(display_video, 0.0), 100.0), step=1.0)
+                    u_sms_freq = st.number_input("SMS Frequency:", min_value=0, value=int(user_row.get("sms_freq", 10)), step=1)
+                    u_topup_freq = st.number_input("Topup Frequency:", min_value=0, value=int(user_row.get("topup_freq", 3)), step=1)
+                    u_complaint_count = st.number_input("Jumlah Keluhan:", min_value=0, value=int(user_row.get("complaint_count", 0)), step=1)
+
+                st.markdown("")
+                update_submitted = st.form_submit_button("🔄 Update & Generate Rekomendasi Baru", use_container_width=True)
+
+            if update_submitted:
+                predict_and_display(
+                    plan_type=u_plan_type,
+                    brand_device=u_brand_device,
+                    avg_data_usage_gb=u_avg_data_usage_gb,
+                    pct_video_usage=u_pct_video_usage,
+                    avg_call_duration=u_avg_call_duration,
+                    sms_freq=u_sms_freq,
+                    monthly_spend=u_monthly_spend,
+                    topup_freq=u_topup_freq,
+                    travel_score=u_travel_score,
+                    complaint_count=u_complaint_count,
+                    customer_id=cust_id_clean
+                )
+
     # SKENARIO B: ID BELUM TERDAFTAR / KOSONG -> TAMPILKAN FORM MANUAL
     else:
         if cust_id_clean:
