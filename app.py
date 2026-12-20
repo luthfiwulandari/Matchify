@@ -322,7 +322,8 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
     Memilih paket dari katalog_telkomsel_indonesia_2026.csv yang harga & kuotanya
     PALING SESUAI dengan inputan user.
     Dilengkapi mekanisme anti-mismatch dua arah (under-capacity & over-priced)
-    serta penalti rasio harga pada Weighted Manhattan Distance.
+    dengan batas fleksibel untuk kategori khusus (Roaming Pass) serta penalti
+    rasio harga yang seimbang pada Weighted Manhattan Distance.
     """
     if used_package_names is None:
         used_package_names = set()
@@ -339,10 +340,10 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
         d["price_diff"] = (d["harga"].astype(float) - target_spend).abs()
         d["gb_diff"] = (d["volume_kuota_gb"].astype(float) - target_gb).abs()
         if target_spend > 0:
-            over_ratio = np.maximum((d["harga"].astype(float) / target_spend) - 1.5, 0.0)
+            over_ratio = np.maximum((d["harga"].astype(float) / target_spend) - 2.0, 0.0)
         else:
             over_ratio = 0.0
-        d["match_score"] = (d["price_diff"] / 8000.0) + (d["gb_diff"] / 5.0) + (over_ratio * 15.0)
+        d["match_score"] = (d["price_diff"] / 10000.0) + (d["gb_diff"] / 5.0) + (over_ratio * 4.0)
         return d
 
     csv_target = model_to_csv_offer.get(pkg_name, pkg_name)
@@ -362,7 +363,8 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
 
         is_under_price = (target_spend >= 100000) and (max_price_in_cat < target_spend * 0.4)
         is_under_gb = (target_gb >= 30.0) and (max_gb_in_cat < target_gb * 0.4)
-        is_over_price = (target_spend > 0) and (min_price_in_cat > target_spend * 2.5)
+        over_multiplier = 6.0 if csv_target == "Roaming Pass" else 2.5
+        is_over_price = (target_spend > 0) and (min_price_in_cat > target_spend * over_multiplier)
 
         if is_under_price or is_under_gb or is_over_price:
             global_pool = catalog_df[~catalog_df["nama_paket"].isin(used_package_names)].copy()
@@ -371,7 +373,7 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
             subset = global_pool
             fallback_used = True
             if is_over_price:
-                fallback_reason = f"harga di kategori {csv_target} terlalu mahal dibanding budget"
+                fallback_reason = f"harga di kategori {csv_target} terlalu tinggi dibanding budget"
             else:
                 fallback_reason = f"kapasitas kategori {csv_target} kurang sesuai dengan profil"
 
