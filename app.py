@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import onnxruntime as rt
+import sqlite3
+from datetime import datetime
 
 # --- 1. KONFIGURASI HALAMAN STREAMLIT ---
 st.set_page_config(
@@ -81,6 +83,65 @@ st.markdown("""
 
 # --- RENDER HEADER ---
 st.markdown('<div class="matchify-header">Matchify</div>', unsafe_allow_html=True)
+
+# --- INISIALISASI DATABASE SQLITE ---
+DB_PATH = "matchify.db"
+
+def init_db():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS prediction_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT,
+            customer_id TEXT,
+            plan_type TEXT,
+            device_brand TEXT,
+            avg_data_usage_gb REAL,
+            pct_video_usage REAL,
+            avg_call_duration REAL,
+            sms_freq INTEGER,
+            monthly_spend REAL,
+            topup_freq INTEGER,
+            travel_score REAL,
+            complaint_count INTEGER,
+            top_recommendation TEXT,
+            confidence REAL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+def save_prediction(customer_id, plan_type, device_brand, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, top_recommendation, confidence):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO prediction_history (
+            created_at, customer_id, plan_type, device_brand,
+            avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq,
+            monthly_spend, topup_freq, travel_score, complaint_count,
+            top_recommendation, confidence
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        customer_id if customer_id else "BARU",
+        plan_type,
+        device_brand,
+        float(avg_data_usage_gb),
+        float(pct_video_usage),
+        float(avg_call_duration),
+        int(sms_freq),
+        float(monthly_spend),
+        int(topup_freq),
+        float(travel_score),
+        int(complaint_count),
+        top_recommendation,
+        float(confidence)
+    ))
+    conn.commit()
+    conn.close()
+
+init_db()
 
 # --- 2. LOAD MODEL ONNX & DATA PELANGGAN (OPSIONAL) ---
 @st.cache_resource
@@ -196,7 +257,7 @@ labels_mapping = {
 }
 
 # --- FUNGSI PREDIKSI & TAMPILKAN HASIL ---
-def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count):
+def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, customer_id="BARU"):
     if onnx_session is None:
         st.error("Model ONNX belum dimuat.")
         return
@@ -238,6 +299,32 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
         sorted_classes = sorted([(i, prob) for i, prob in enumerate(raw_probs)], key=lambda x: x[1], reverse=True)
 
     top_5_recommendations = sorted_classes[:5]
+
+    # Simpan rekomendasi peringkat #1 ke database SQLite
+    top1_key, top1_prob = top_5_recommendations[0]
+    if isinstance(top1_key, str):
+        top1_pkg_name = top1_key if top1_key in package_details else "General Offer"
+    else:
+        top1_pkg_name = labels_mapping.get(int(top1_key), "General Offer")
+
+    try:
+        save_prediction(
+            customer_id=customer_id,
+            plan_type=plan_type,
+            device_brand=brand_device,
+            avg_data_usage_gb=safe_data_usage,
+            pct_video_usage=normalized_video_usage,
+            avg_call_duration=avg_call_duration,
+            sms_freq=sms_freq,
+            monthly_spend=safe_monthly_spend,
+            topup_freq=topup_freq,
+            travel_score=travel_score,
+            complaint_count=complaint_count,
+            top_recommendation=top1_pkg_name,
+            confidence=top1_prob
+        )
+    except Exception:
+        pass
 
     st.success("Analisis Berhasil Dilakukan!")
     st.markdown("### 🏆 Top-5 Rekomendasi Paket untuk Anda")
@@ -312,7 +399,8 @@ with tab_rekomendasi:
                 monthly_spend=float(user_row.get("monthly_spend", 100000)),
                 topup_freq=int(user_row.get("topup_freq", 3)),
                 travel_score=float(user_row.get("travel_score", 0.2)),
-                complaint_count=int(user_row.get("complaint_count", 0))
+                complaint_count=int(user_row.get("complaint_count", 0)),
+                customer_id=cust_id_clean
             )
 
     # SKENARIO B: ID BELUM TERDAFTAR / KOSONG -> TAMPILKAN FORM MANUAL
@@ -351,7 +439,8 @@ with tab_rekomendasi:
             predict_and_display(
                 plan_type, brand_device, avg_data_usage_gb, pct_video_usage,
                 avg_call_duration, sms_freq, monthly_spend, topup_freq,
-                travel_score, complaint_count
+                travel_score, complaint_count,
+                customer_id=cust_id_clean if cust_id_clean else "BARU"
             )
 
 # === TAB 2: KATALOG HARGA PAKET ===
