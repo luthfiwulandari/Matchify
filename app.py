@@ -201,6 +201,8 @@ model_to_csv_offer = {
     "Voice Bundle": "Voice Bundle"
 }
 
+csv_to_model_offer = {v: k for k, v in model_to_csv_offer.items()}
+
 # Fallback statis (menggunakan varian paling dasar/kecil dari CSV)
 package_details = {
     "General Offer": {
@@ -289,49 +291,91 @@ emoji_map = {
     "Voice Bundle": "📞"
 }
 
-def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb):
+def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_names=None):
     """
     Memilih paket dari katalog_telkomsel_indonesia_2026.csv yang harga & kuotanya
-    PALING SESUAI dengan inputan user (bukan 1 paket statis).
+    PALING SESUAI dengan inputan user.
+    Dilengkapi mekanisme anti-mismatch: jika seluruh paket di kategori prediksi AI
+    harganya jauh di bawah pengeluaran user (misal Rp 17rb untuk pengeluaran Rp 500rb),
+    sistem otomatis mencari alternatif terbaik dari seluruh katalog.
     """
+    if used_package_names is None:
+        used_package_names = set()
+
     base = package_details.get(pkg_name, package_details["General Offer"]).copy()
     if catalog_df.empty:
-        return base
+        return base, None
 
-    csv_target = model_to_csv_offer.get(pkg_name, pkg_name)
-    subset = catalog_df[catalog_df["target_offer"] == csv_target].copy()
-    if subset.empty:
-        return base
-
-    # Hitung jarak terhadap pengeluaran bulanan (prioritas utama) & pemakaian data (GB)
     target_spend = max(float(monthly_spend), 0.0)
     target_gb = max(float(avg_data_usage_gb), 0.0)
 
-    subset["price_diff"] = (subset["harga"].astype(float) - target_spend).abs()
-    subset["gb_diff"] = (subset["volume_kuota_gb"].astype(float) - target_gb).abs()
-    # Normalisasi skor jarak sederhana: Rp 10.000 ~ 5 GB
-    subset["match_score"] = (subset["price_diff"] / 10000.0) + (subset["gb_diff"] / 5.0)
+    def score_df(df_in):
+        d = df_in.copy()
+        d["price_diff"] = (d["harga"].astype(float) - target_spend).abs()
+        d["gb_diff"] = (d["volume_kuota_gb"].astype(float) - target_gb).abs()
+        # Normalisasi jarak sederhana (Weighted Manhattan Distance): Rp 10.000 ~ 5 GB
+        d["match_score"] = (d["price_diff"] / 10000.0) + (d["gb_diff"] / 5.0)
+        return d
 
-    # Jika input serba 0 / sangat kecil, selalu ambil harga termurah
-    if target_spend <= 15000 and target_gb <= 2.0:
-        chosen = subset.sort_values(by=["harga", "volume_kuota_gb"], ascending=[True, True]).iloc[0]
+    csv_target = model_to_csv_offer.get(pkg_name, pkg_name)
+    subset = catalog_df[catalog_df["target_offer"] == csv_target].copy()
+    fallback_used = False
+
+    if subset.empty:
+        subset = catalog_df.copy()
+        fallback_used = True
     else:
-        chosen = subset.sort_values(by=["match_score", "harga"], ascending=[True, True]).iloc[0]
+        subset_scored = score_df(subset)
+        max_price_in_cat = float(subset_scored["harga"].max())
+        max_gb_in_cat = float(subset_scored["volume_kuota_gb"].max())
 
-    icon = emoji_map.get(pkg_name, "📦")
+        # Anti-mismatch: jika pengeluaran & kuota user jauh melampaui kapasitas maksimum kategori
+        is_price_mismatch = (target_spend >= 100000) and (max_price_in_cat < target_spend * 0.4)
+        is_gb_mismatch = (target_gb >= 30.0) and (max_gb_in_cat < target_gb * 0.4)
+
+        if is_price_mismatch or is_gb_mismatch:
+            # Cari di seluruh katalog agar tetap relevan dengan pengeluaran & kuota user
+            global_pool = catalog_df[~catalog_df["nama_paket"].isin(used_package_names)].copy()
+            if global_pool.empty:
+                global_pool = catalog_df.copy()
+            subset = global_pool
+            fallback_used = True
+
+    scored = score_df(subset)
+
+    # Jika input serba 0 / sangat kecil, selalu ambil harga termurah & kuota terkecil
+    if target_spend <= 15000 and target_gb <= 2.0:
+        chosen = scored.sort_values(by=["harga", "volume_kuota_gb"], ascending=[True, True]).iloc[0]
+    else:
+        # Hindari duplikat paket antar kartu Top-5 sebisa mungkin
+        non_dup = scored[~scored["nama_paket"].isin(used_package_names)]
+        pool = non_dup if not non_dup.empty else scored
+        chosen = pool.sort_values(by=["match_score", "harga"], ascending=[True, True]).iloc[0]
+
+    chosen_csv_cat = str(chosen["target_offer"])
+    chosen_model_cat = csv_to_model_offer.get(chosen_csv_cat, pkg_name)
+    icon = emoji_map.get(chosen_model_cat, "📦")
     harga_fmt = f"Rp {int(chosen['harga']):,}".replace(",", ".")
     kuota_val = float(chosen["volume_kuota_gb"])
     kuota_str = f"{kuota_val:g} GB" if kuota_val > 0 else "Khusus Telepon / Menit"
     masa_str = f"{int(chosen['masa_aktif'])} Hari ({chosen['tipe_waktu']})"
 
+    spend_fmt = f"Rp {int(target_spend):,}".replace(",", ".")
+    if target_spend <= 15000 and target_gb <= 2.0:
+        reasoning = f"Disesuaikan ke paket paling hemat dari katalog Telkomsel untuk profil penggunaan awal (pengeluaran {spend_fmt} & {target_gb:g} GB)."
+    elif fallback_used:
+        reasoning = f"Disesuaikan otomatis dari katalog Telkomsel karena kategori awal ({csv_target}) tidak memiliki paket sebesar pengeluaran {spend_fmt} & penggunaan {target_gb:g} GB Anda."
+    else:
+        reasoning = f"Sesuai kategori prediksi model ({csv_target}) dan paling mendekati pengeluaran {spend_fmt} & penggunaan {target_gb:g} GB Anda."
+
     return {
-        "title": f"{icon} {csv_target} — {chosen['nama_paket']}",
+        "title": f"{icon} {chosen_csv_cat} — {chosen['nama_paket']}",
         "price": harga_fmt,
         "quota": kuota_str,
         "time": masa_str,
         "benefit": f"{chosen['keunggulan']} (Sumber: {chosen['sumber_data']})",
-        "reasoning": f"Dipilih otomatis dari katalog Telkomsel karena paling sesuai dengan pengeluaran Rp {int(target_spend):,}".replace(",", ".") + f" & penggunaan {target_gb:g} GB Anda."
-    }
+        "reasoning": reasoning
+    }, str(chosen["nama_paket"])
 
 # --- FUNGSI PREDIKSI & TAMPILKAN HASIL ---
 def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, customer_id="BARU"):
@@ -421,8 +465,11 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     st.success("Analisis Berhasil Dilakukan!")
     st.markdown("### 🏆 Top-5 Rekomendasi Paket untuk Anda")
 
+    used_package_names = set()
     for rank, (pkg_name, prob) in enumerate(top_5_recommendations, 1):
-        details = pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb)
+        details, chosen_name = pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_names)
+        if chosen_name:
+            used_package_names.add(chosen_name)
 
         # Ubah label badge agar jujur & tidak membingungkan saat input serba 0
         if is_ultra_low:
