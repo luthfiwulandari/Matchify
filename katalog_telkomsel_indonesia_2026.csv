@@ -1,0 +1,56 @@
+id_paket,target_offer,nama_paket,volume_kuota_gb,tipe_waktu,harga,masa_aktif,keunggulan,sumber_data,tanggal_ambil
+TSEL_01,General Offer,Super Seru 6 GB (14 Hari),6,24 Jam,25000,14,Kuota internet 6 GB (harga UMB Rp25.000; outlet Rp23.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_02,General Offer,Super Seru 7 GB (28 Hari),7,24 Jam,37000,28,7 GB + 300 mnt sesama Telkomsel + Prime Video & WeTV (outlet Rp34.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_03,General Offer,Super Seru 10 GB (28 Hari),10,24 Jam,45000,28,10 GB + 300 mnt sesama Telkomsel (outlet Rp42.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_04,General Offer,Super Seru 15 GB (28 Hari),15,24 Jam,50000,28,15 GB + 300 mnt sesama Telkomsel (outlet Rp47.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_05,General Offer,Super Seru 24 GB (28 Hari),24,24 Jam,65000,28,24 GB + 300 mnt sesama Telkomsel (outlet Rp62.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_06,General Offer,Super Seru 36 GB (28 Hari),36,24 Jam,80000,28,36 GB + 300 mnt sesama Telkomsel (outlet Rp76.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_07,Upgrade Offer,Super Seru 65 GB (28 Hari),65,24 Jam,100000,28,65 GB + 300 mnt sesama Telkomsel (outlet Rp96.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_08,Upgrade Offer,Super Seru 100 GB (28 Hari),100,24 Jam,125000,28,100 GB + 300 mnt sesama Telkomsel (outlet Rp120.999),telkomsel.com/promo/ssdikotamu,2026-12-20
+TSEL_09,Upgrade Offer,Halo+ bold 100K,50,24 Jam,100000,30,Pascabayar; 50 GB + 80 mnt & 80 SMS all op + roaming 150 MB,telkomsel.com/store/telkomsel-halo/product & jelajah,2026-12-20
+TSEL_10,Upgrade Offer,Halo+ bold 120K,65,24 Jam,120000,30,Pascabayar; 65 GB + 150 mnt & 150 SMS all op + roaming 150 MB,telkomsel.com/store/telkomsel-halo/product & jelajah,2026-12-20
+TSEL_11,Upgrade Offer,Halo+ bold 150K,85,24 Jam,150000,30,Pascabayar; 85 GB + 200 mnt & 200 SMS all op + roaming 200 MB,telkomsel.com/store/telkomsel-halo/product & jelajah,2026-12-20
+TSEL_12,Upgrade Offer,Halo+ bold 180K,100,24 Jam,180000,30,Pascabayar; 100 GB + 200 mnt & 200 SMS all op + roaming 200 MB,telkomsel.com/store/telkomsel-halo/product & jelajah,2026-12-20
+TSEL_13,Upgrade Offer,Halo+ bold 200K,120,24 Jam,200000,30,Pascabayar; 120 GB + 200 mnt & 200 SMS all op + roaming 200 MB (artikel 2024),telkomsel.com/jelajah (apa-itu-telkomsel-halo),2026-12-20
+TSEL_14,Upgrade Offer,Halo+ supreme 250K,150,24 Jam,250000,30,Pascabayar; 150 GB + 400 mnt & 400 SMS all op + roaming 300 MB (artikel 2024),telkomsel.com/jelajah (apa-itu-telkomsel-halo),2026-12-20
+TSEL_15,Retention Offer,Combo SAKTI 25 GB,25,24 Jam,68000,30,15 GB internet + 10 GB app + 75 mnt nelpon + 400 SMS (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_16,Retention Offer,Combo SAKTI 35 GB,35,24 Jam,88000,30,20 GB internet + 15 GB app + 150 mnt nelpon + 400 SMS (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_17,Retention Offer,Combo SAKTI 48 GB,48,24 Jam,114000,30,28 GB internet + 20 GB app + 150 mnt nelpon + 400 SMS (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_18,Data Booster,Kuota Ketengan 500 MB,0.5,Harian,4000,1,Kuota khusus 1 aplikasi selama 1 hari (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_19,Data Booster,Paket Harian 2 GB,2,Harian,6500,1,Kuota harian cepat 2 GB untuk kebutuhan mendadak,telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_20,Data Booster,Ketengan Utama 3.5 GB,3.5,Harian,15000,1,Kuota utama/ketengan 3.5 GB masa aktif 1 hari,telkomsel.com/jelajah (harga-paket-prabayar & paket-murah),2026-12-20
+TSEL_21,Data Booster,Kuota Ketengan 6 GB,6,Harian,17000,1,Kuota besar 1 aplikasi masa aktif 1 hari (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_22,Video Bundle,MAXStream 6 GB,6,24 Jam,15000,7,6 GB kuota MAXStream + langganan video premium 7 hari,telkomsel.com/jelajah (daftar-harga-maxstream),2026-12-20
+TSEL_23,Video Bundle,GIGAMAX FIT,6,24 Jam,25000,30,5 GB MAXStream + 1 GB internet utama + langganan video 30 hari,telkomsel.com/jelajah (daftar-harga-maxstream),2026-12-20
+TSEL_24,Video Bundle,Netflix Mobile Bundle,2,24 Jam,54000,30,Langganan Netflix Mobile 30 hari + kuota 2 GB via MyTelkomsel (Jan 2026),telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_25,Video Bundle,GALA (MAXStream),9,24 Jam,71000,30,7 GB MAXStream + 2 GB internet utama,telkomsel.com/jelajah (daftar-harga-maxstream),2026-12-20
+TSEL_26,Video Bundle,SurpriseDeal Nonton 12 GB,12,24 Jam,40000,30,"Promo Jan 2026 luar Papua/Maluku; ShortMax, Vision+, Prime Video, WeTV",telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_27,Video Bundle,SurpriseDeal Nonton 20 GB,20,24 Jam,50000,30,"Promo Jan 2026 luar Papua/Maluku; ShortMax, Vision+, Prime Video, WeTV",telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_28,Video Bundle,SurpriseDeal Nonton 40 GB,40,24 Jam,80000,30,"Promo Jan 2026 luar Papua/Maluku; ShortMax, Vision+, Prime Video, WeTV",telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_29,Video Bundle,SurpriseDeal Nonton 70 GB,70,24 Jam,150000,30,"Promo Jan 2026 luar Papua/Maluku; Netflix, ShortMax, Vision+, Prime Video, WeTV",telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_30,Video Bundle,OMG! Nonton 23 GB,23,24 Jam,114000,30,11 GB internet + 12 GB nonton + Prime Video Mobile (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_31,Video Bundle,OMG! Nonton 40 GB,40,24 Jam,179000,30,20 GB internet + 20 GB nonton + Prime Video Mobile (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_32,Video Bundle,OMG! Nonton 75 GB,75,24 Jam,229000,30,40 GB internet + 35 GB nonton + Prime Video Mobile (perkiraan tarif umum),telkomsel.com/jelajah (harga-paket-prabayar),2026-12-20
+TSEL_33,Family Plan,Kuota Keluarga Lite,25,24 Jam,150000,30,20 GB internet + 5 GB entertainment; berbagi s.d. 6 anggota,telkomsel.com/paket/kuotakeluarga & jelajah,2026-12-20
+TSEL_34,Family Plan,Kuota Keluarga Advance,70,24 Jam,250000,30,60 GB internet + 10 GB entertainment + nelpon & SMS sepuasnya,telkomsel.com/jelajah (paket-kuota-keluarga),2026-12-20
+TSEL_35,Family Plan,Kuota Keluarga Ultimate,140,24 Jam,400000,30,100 GB internet + 40 GB entertainment + nelpon & SMS sepuasnya,telkomsel.com/jelajah (paket-kuota-keluarga),2026-12-20
+TSEL_36,Roaming Pass,Internet RoaMAX Western 3 GB,3,24 Jam,200000,3,Katalog RoaMAX Jan 2026; wilayah Western (3 hari),assets.telkomsel.com (RoaMAX Jan 2026),2026-12-20
+TSEL_37,Roaming Pass,Internet RoaMAX Filipina 40 GB,40,24 Jam,285000,15,39 GB + 1 GB; Filipina & negara transit (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_38,Roaming Pass,Internet RoaMAX Hongkong & Macao 100 GB,100,24 Jam,345000,15,99 GB + 1 GB; Hongkong & Macao (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_39,Roaming Pass,Internet RoaMAX Singapura & Malaysia 120 GB,120,24 Jam,400000,30,Singapura & Malaysia; 30 hari (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_40,Roaming Pass,Internet RoaMAX Jepang 40 GB,40,24 Jam,470000,15,39 GB + 1 GB; Jepang & negara transit (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_41,Roaming Pass,Internet RoaMAX Korea Selatan 40 GB,40,24 Jam,470000,15,39 GB + 1 GB; Korea Selatan & negara transit (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_42,Roaming Pass,Internet RoaMAX AS & Kanada 50 GB,50,24 Jam,480000,15,49 GB + 1 GB; Amerika Serikat & Kanada (Katalog Sept 2026),assets.telkomsel.com (RoaMAX Sept 2026),2026-12-20
+TSEL_43,Roaming Pass,Combo RoaMAX Haji 17 GB,17,24 Jam,610000,20,Promo RoaMAX Haji Mei 2026; Arab Saudi,telkomsel.com/jelajah (roamax-haji),2026-12-20
+TSEL_44,Roaming Pass,Combo RoaMAX Haji 25 GB,25,24 Jam,870000,30,Promo RoaMAX Haji Mei 2026; Arab Saudi,telkomsel.com/jelajah (roamax-haji),2026-12-20
+TSEL_45,Voice Bundle,Talkmania Siang,0,Siang,5000,1,500 mnt sesama Telkomsel + 10 mnt all op (mulai Rp5.000-Rp6.250),telkomsel.com/paket/talkmania,2026-12-20
+TSEL_46,Voice Bundle,Talkmania Malam,0,Malam,17000,1,400 mnt sesama Telkomsel + 10 mnt all op (mulai Rp17.000-Rp21.000),telkomsel.com/paket/talkmania,2026-12-20
+TSEL_47,Voice Bundle,SurpriseDeal Nelpon 300 Menit,0,24 Jam,5000,30,300 mnt semua operator (promo SIMPATI Jan 2026),telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_48,Voice Bundle,SurpriseDeal Nelpon 1000 Menit,0,24 Jam,16000,30,1.000 mnt semua operator (promo SIMPATI Jan 2026),telkomsel.com/jelajah (surprisedeal-2026),2026-12-20
+TSEL_49,Voice Bundle,Paket Nelpon Sakti 30 Hari,0,24 Jam,17500,30,Maks 420 mnt semua operator via *888*21#,telkomsel.com/jelajah (nelpon-bulanan),2026-12-20
+TSEL_50,Voice Bundle,TM Bulanan 24 Jam,0,24 Jam,92000,30,11.000 mnt ke sesama Telkomsel selama 30 hari,telkomsel.com/jelajah (nelpon-bulanan),2026-12-20
+TSEL_51,Voice Bundle,Puas Telpon 30 Hari,0,24 Jam,100000,30,6.250 mnt sesama Telkomsel + 250 mnt semua operator,telkomsel.com/jelajah (nelpon-bulanan),2026-12-20
+TSEL_52,Device Upgrade,Halo Optima Bundling (73 GB/bln),73,24 Jam,255000,180,Promo bundling device 6 bulan Rp255.000 (harga normal Rp666.000),telkomsel.com/bundling,2026-12-20
+TSEL_53,Device Upgrade,Halo+ Device Bold 100K (iQOO Z11),70,24 Jam,660000,180,Kontrak 6 bln; 70 GB + 200 mnt & 200 SMS + 1 GB roaming + 1 app premium,telkomsel.com/bundling/iqooZ11,2026-12-20
+TSEL_54,Device Upgrade,Halo+ iPad Supreme 100 (6 Bln),150,24 Jam,1526250,180,Kontrak 6 bln (Rp254.375/bln); 150 GB/bln + 400 mnt & 400 SMS (Apple bundling),telkomsel.com/bundling/Apple,2026-12-20
+TSEL_55,Device Upgrade,Halo+ iPad Supreme 150 (6 Bln),180,24 Jam,1831500,180,Kontrak 6 bln (Rp305.250/bln); 180 GB/bln + 500 SMS (Apple bundling),telkomsel.com/bundling/Apple,2026-12-20
