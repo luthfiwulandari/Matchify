@@ -352,8 +352,12 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
             </div>
         """, unsafe_allow_html=True)
 
-# --- 4. NAVIGASI TAB (REKOMENDASI & KATALOG HARGA) ---
-tab_rekomendasi, tab_katalog = st.tabs(["🚀 Generate Rekomendasi", "📋 Katalog Harga Paket"])
+# --- 4. NAVIGASI TAB (REKOMENDASI, KATALOG HARGA, & RIWAYAT PREDIKSI) ---
+tab_rekomendasi, tab_katalog, tab_riwayat = st.tabs([
+    "🚀 Generate Rekomendasi",
+    "📋 Katalog Harga Paket",
+    "📜 Riwayat Prediksi"
+])
 
 # === TAB 1: INPUT CUSTOMER ID & FORM ===
 with tab_rekomendasi:
@@ -376,13 +380,31 @@ with tab_rekomendasi:
     user_found = False
     user_row = None
 
+    # Cek di CSV terlebih dahulu
     if cust_id_clean and not customer_df.empty:
         matched = customer_df[customer_df["customer_id"] == cust_id_clean]
         if not matched.empty:
             user_found = True
             user_row = matched.iloc[0]
 
-    # SKENARIO A: ID DITEMUKAN DI DATABASE
+    # Jika tidak ada di CSV, cek di SQLite (matchify.db)
+    if not user_found and cust_id_clean:
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            db_matched = pd.read_sql_query(
+                "SELECT * FROM prediction_history WHERE customer_id = ? ORDER BY id DESC LIMIT 1",
+                conn,
+                params=(cust_id_clean,)
+            )
+            conn.close()
+            if not db_matched.empty:
+                matched = db_matched.rename(columns={"device_brand": "brand_device"})
+                user_found = True
+                user_row = matched.iloc[0]
+        except Exception:
+            pass
+
+    # SKENARIO A: ID DITEMUKAN DI DATABASE (CSV / SQLITE)
     if user_found:
         st.success(f"✅ ID Pelanggan **{cust_id_clean}** ditemukan! Data perilaku otomatis dimuat dari sistem.")
         with st.expander("Lihat Profil Data Pelanggan", expanded=True):
@@ -458,6 +480,40 @@ with tab_katalog:
                     <p style="font-size: 12px; color: #6B7280; margin-top: 8px;">✨ {info['benefit']}</p>
                 </div>
             """, unsafe_allow_html=True)
+
+# === TAB 3: RIWAYAT PREDIKSI (LOG SQLITE) ===
+with tab_riwayat:
+    st.markdown('<div class="section-title">RIWAYAT PREDIKSI (DATABASE SQLITE)</div>', unsafe_allow_html=True)
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        df_history = pd.read_sql_query("SELECT * FROM prediction_history ORDER BY id DESC", conn)
+        conn.close()
+
+        if df_history.empty:
+            st.info("ℹ️ Belum ada riwayat prediksi yang tersimpan di database.")
+        else:
+            st.dataframe(df_history, use_container_width=True, hide_index=True)
+
+            col_dl1, col_dl2 = st.columns(2)
+            with col_dl1:
+                st.download_button(
+                    label="📥 Download Log (CSV)",
+                    data=df_history.to_csv(index=False).encode("utf-8"),
+                    file_name="riwayat_prediksi_matchify.csv",
+                    mime="text/csv",
+                    use_container_width=True
+                )
+            with col_dl2:
+                with open(DB_PATH, "rb") as f:
+                    st.download_button(
+                        label="🗄️ Download Database (matchify.db)",
+                        data=f,
+                        file_name="matchify.db",
+                        mime="application/octet-stream",
+                        use_container_width=True
+                    )
+    except Exception as e:
+        st.error(f"Gagal membaca database SQLite: {e}")
 
 # --- 5. FOOTER ---
 st.markdown("---")
