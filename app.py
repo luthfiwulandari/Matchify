@@ -10,6 +10,7 @@ try:
 except ImportError:
     ZoneInfo = None
 
+
 def get_wib_timestamp():
     if ZoneInfo is not None:
         try:
@@ -17,6 +18,7 @@ def get_wib_timestamp():
         except Exception:
             pass
     return datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M:%S")
+
 
 # --- 1. KONFIGURASI HALAMAN STREAMLIT ---
 st.set_page_config(
@@ -100,6 +102,7 @@ st.markdown('<div class="matchify-header">Matchify</div>', unsafe_allow_html=Tru
 # --- INISIALISASI DATABASE SQLITE ---
 DB_PATH = "matchify.db"
 
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -125,7 +128,12 @@ def init_db():
     conn.commit()
     conn.close()
 
-def save_prediction(customer_id, plan_type, device_brand, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, top_recommendation, confidence):
+
+def save_prediction(
+    customer_id, plan_type, device_brand, avg_data_usage_gb, pct_video_usage,
+    avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score,
+    complaint_count, top_recommendation, confidence
+):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
@@ -154,12 +162,14 @@ def save_prediction(customer_id, plan_type, device_brand, avg_data_usage_gb, pct
     conn.commit()
     conn.close()
 
+
 init_db()
 
 # --- 2. LOAD MODEL ONNX, DATA PELANGGAN, & KATALOG TELKOMSEL CSV ---
 @st.cache_resource
 def load_onnx_model():
     return rt.InferenceSession("rf_telco_recommendation.onnx")
+
 
 @st.cache_data
 def load_customer_db():
@@ -172,6 +182,7 @@ def load_customer_db():
         pass
     return pd.DataFrame()
 
+
 @st.cache_data
 def load_catalog_df():
     try:
@@ -179,6 +190,7 @@ def load_catalog_df():
         return df
     except Exception:
         return pd.DataFrame()
+
 
 try:
     onnx_session = load_onnx_model()
@@ -304,7 +316,14 @@ emoji_map = {
     "Voice Bundle": "📞"
 }
 
+
 def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_names=None):
+    """
+    Memilih paket dari katalog_telkomsel_indonesia_2026.csv yang harga & kuotanya
+    PALING SESUAI dengan inputan user.
+    Dilengkapi mekanisme anti-mismatch dua arah (under-capacity & over-priced)
+    serta penalti rasio harga pada Weighted Manhattan Distance.
+    """
     if used_package_names is None:
         used_package_names = set()
 
@@ -319,30 +338,42 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
         d = df_in.copy()
         d["price_diff"] = (d["harga"].astype(float) - target_spend).abs()
         d["gb_diff"] = (d["volume_kuota_gb"].astype(float) - target_gb).abs()
-        d["match_score"] = (d["price_diff"] / 10000.0) + (d["gb_diff"] / 5.0)
+        if target_spend > 0:
+            over_ratio = np.maximum((d["harga"].astype(float) / target_spend) - 1.5, 0.0)
+        else:
+            over_ratio = 0.0
+        d["match_score"] = (d["price_diff"] / 8000.0) + (d["gb_diff"] / 5.0) + (over_ratio * 15.0)
         return d
 
     csv_target = model_to_csv_offer.get(pkg_name, pkg_name)
     subset = catalog_df[catalog_df["target_offer"] == csv_target].copy()
     fallback_used = False
+    fallback_reason = ""
 
     if subset.empty:
         subset = catalog_df.copy()
         fallback_used = True
+        fallback_reason = f"kategori {csv_target} kosong di katalog"
     else:
         subset_scored = score_df(subset)
         max_price_in_cat = float(subset_scored["harga"].max())
+        min_price_in_cat = float(subset_scored["harga"].min())
         max_gb_in_cat = float(subset_scored["volume_kuota_gb"].max())
 
-        is_price_mismatch = (target_spend >= 100000) and (max_price_in_cat < target_spend * 0.4)
-        is_gb_mismatch = (target_gb >= 30.0) and (max_gb_in_cat < target_gb * 0.4)
+        is_under_price = (target_spend >= 100000) and (max_price_in_cat < target_spend * 0.4)
+        is_under_gb = (target_gb >= 30.0) and (max_gb_in_cat < target_gb * 0.4)
+        is_over_price = (target_spend > 0) and (min_price_in_cat > target_spend * 2.5)
 
-        if is_price_mismatch or is_gb_mismatch:
+        if is_under_price or is_under_gb or is_over_price:
             global_pool = catalog_df[~catalog_df["nama_paket"].isin(used_package_names)].copy()
             if global_pool.empty:
                 global_pool = catalog_df.copy()
             subset = global_pool
             fallback_used = True
+            if is_over_price:
+                fallback_reason = f"harga di kategori {csv_target} terlalu mahal dibanding budget"
+            else:
+                fallback_reason = f"kapasitas kategori {csv_target} kurang sesuai dengan profil"
 
     scored = score_df(subset)
 
@@ -351,7 +382,7 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
     else:
         non_dup = scored[~scored["nama_paket"].isin(used_package_names)]
         pool = non_dup if not non_dup.empty else scored
-        chosen = pool.sort_values(by=["match_score", "harga"], ascending=[True, True]).iloc[0]
+        chosen = pool.sort_values(by=["match_score", "price_diff", "harga"], ascending=[True, True, True]).iloc[0]
 
     chosen_csv_cat = str(chosen["target_offer"])
     chosen_model_cat = csv_to_model_offer.get(chosen_csv_cat, pkg_name)
@@ -365,7 +396,7 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
     if target_spend <= 15000 and target_gb <= 2.0:
         reasoning = f"Disesuaikan ke paket paling hemat dari katalog Telkomsel untuk profil penggunaan awal (pengeluaran {spend_fmt} & {target_gb:g} GB)."
     elif fallback_used:
-        reasoning = f"Disesuaikan otomatis dari katalog Telkomsel karena kategori awal ({csv_target}) tidak memiliki paket sebesar pengeluaran {spend_fmt} & penggunaan {target_gb:g} GB Anda."
+        reasoning = f"Dialihkan ke katalog lintas-kategori karena {fallback_reason} (pengeluaran {spend_fmt} & {target_gb:g} GB)."
     else:
         reasoning = f"Sesuai kategori prediksi model ({csv_target}) dan paling mendekati pengeluaran {spend_fmt} & penggunaan {target_gb:g} GB Anda."
 
@@ -378,8 +409,13 @@ def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb, used_package_n
         "reasoning": reasoning
     }, str(chosen["nama_paket"])
 
+
 # --- FUNGSI PREDIKSI & TAMPILKAN HASIL ---
-def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, customer_id="BARU"):
+def predict_and_display(
+    plan_type, brand_device, avg_data_usage_gb, pct_video_usage,
+    avg_call_duration, sms_freq, monthly_spend, topup_freq,
+    travel_score, complaint_count, customer_id="BARU"
+):
     if onnx_session is None:
         st.error("Model ONNX belum dimuat.")
         return
@@ -397,7 +433,11 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     )
 
     if anomalies:
-        st.warning("⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n" + "\n".join([f"- {a}" for a in anomalies]) + "\n\n_Sistem otomatis menyesuaikan pencocokan katalog ke paket paling kecil & terjangkau._")
+        st.warning(
+            "⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n"
+            + "\n".join([f"- {a}" for a in anomalies])
+            + "\n\n_Sistem otomatis menyesuaikan pencocokan katalog ke paket paling kecil & terjangkau._"
+        )
 
     safe_monthly_spend = max(float(monthly_spend), 10000.0)
     safe_data_usage = max(float(avg_data_usage_gb), 0.5)
@@ -484,6 +524,7 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
                 <p style="margin: 8px 0px 0px 0px; font-size: 13px; color: #6B7280; font-style: italic; background-color: #FFFFFF; padding: 8px; border-radius: 6px; border: 1px solid #E2E8F0;">💡 <b>Alasan Sistem:</b> {details['reasoning']}</p>
             </div>
         """, unsafe_allow_html=True)
+
 
 # --- 4. NAVIGASI TAB ---
 tab_rekomendasi, tab_katalog, tab_riwayat = st.tabs([
