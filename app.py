@@ -143,14 +143,13 @@ def save_prediction(customer_id, plan_type, device_brand, avg_data_usage_gb, pct
 
 init_db()
 
-# --- 2. LOAD MODEL ONNX & DATA PELANGGAN (OPSIONAL) ---
+# --- 2. LOAD MODEL ONNX, DATA PELANGGAN, & KATALOG TELKOMSEL CSV ---
 @st.cache_resource
 def load_onnx_model():
     return rt.InferenceSession("rf_telco_recommendation.onnx")
 
 @st.cache_data
 def load_customer_db():
-    # Ganti nama file ini jika dataset kamu berbeda, atau biarkan kosong untuk simulasi
     try:
         df = pd.read_csv("ac-01_telco_customer_behavior_mock_data.csv")
         if "customer_id" in df.columns:
@@ -160,6 +159,14 @@ def load_customer_db():
         pass
     return pd.DataFrame()
 
+@st.cache_data
+def load_catalog_df():
+    try:
+        df = pd.read_csv("katalog_telkomsel_indonesia_2026.csv")
+        return df
+    except Exception:
+        return pd.DataFrame()
+
 try:
     onnx_session = load_onnx_model()
 except Exception as e:
@@ -167,83 +174,9 @@ except Exception as e:
     st.error(f"Gagal memuat model ONNX. Pastikan file 'rf_telco_recommendation.onnx' ada di folder yang sama! Error: {e}")
 
 customer_df = load_customer_db()
+catalog_df = load_catalog_df()
 
-# --- 3. KAMUS DETAIL REKOMENDASI PAKET (BERSUMBER DARI katalog_telkomsel_indonesia_2026.csv) ---
-package_details = {
-    "General Offer": {
-        "title": "🎁 General Offer — Super Seru 15 GB (28 Hari)",
-        "price": "Rp 50.000",
-        "quota": "15 GB + 300 menit sesama Telkomsel",
-        "time": "28 Hari (Berlaku 24 Jam)",
-        "benefit": "Kuota internet harian/bulanan standar (outlet Rp 47.999). Sumber: telkomsel.com/promo/ssdikotamu.",
-        "reasoning": "Pola penggunaan data dan pengeluaran bulanan Anda berada pada kategori reguler."
-    },
-    "Device Upgrade Offer": {
-        "title": "📱 Device Upgrade Offer — Halo Optima Bundling (73 GB/bln)",
-        "price": "Rp 255.000",
-        "quota": "73 GB / bulan (Promo Bundling Device 6 Bulan)",
-        "time": "180 Hari (Berlaku 24 Jam)",
-        "benefit": "Promo bundling device 6 bulan Rp 255.000 dari harga normal Rp 666.000. Sumber: telkomsel.com/bundling.",
-        "reasoning": "Merek perangkat dan tingkat pengeluaran bulanan Anda memenuhi kriteria program bundling perangkat."
-    },
-    "Data Booster": {
-        "title": "⚡ Data Booster — Ketengan Utama 3.5 GB",
-        "price": "Rp 15.000",
-        "quota": "3.5 GB Kuota Utama / Ketengan",
-        "time": "1 Hari (Harian)",
-        "benefit": "Tambahan kuota cepat 3.5 GB untuk kebutuhan mendadak. Sumber: telkomsel.com/jelajah.",
-        "reasoning": "Rata-rata penggunaan data Anda tergolong tinggi dan membutuhkan ekstra kuota cepat."
-    },
-    "Retention Offer": {
-        "title": "🤝 Retention Offer — Combo SAKTI 25 GB",
-        "price": "Rp 68.000",
-        "quota": "15 GB Internet + 10 GB App + 75 mnt Nelpon + 400 SMS",
-        "time": "30 Hari (Berlaku 24 Jam)",
-        "benefit": "Paket lengkap retensi pelanggan dengan kuota kombinasi (perkiraan tarif umum). Sumber: telkomsel.com/jelajah.",
-        "reasoning": "Berdasarkan riwayat keluhan dan pola penggunaan, Anda layak mendapatkan penawaran loyalitas khusus."
-    },
-    "Top-up Promo": {
-        "title": "💳 Upgrade Offer — Super Seru 65 GB (28 Hari)",
-        "price": "Rp 100.000",
-        "quota": "65 GB + 300 menit sesama Telkomsel",
-        "time": "28 Hari (Berlaku 24 Jam)",
-        "benefit": "Opsi upgrade kuota besar bernilai tinggi (outlet Rp 96.999). Sumber: telkomsel.com/promo/ssdikotamu.",
-        "reasoning": "Frekuensi isi ulang dan tingkat pemakaian Anda cocok untuk upgrade ke paket berkapasitas lebih besar."
-    },
-    "Streaming Partner Pack": {
-        "title": "🎬 Video Bundle — SurpriseDeal Nonton 20 GB",
-        "price": "Rp 50.000",
-        "quota": "20 GB + Akses Platform Video",
-        "time": "30 Hari (Berlaku 24 Jam)",
-        "benefit": "Termasuk ShortMax, Vision+, Prime Video, dan WeTV (promo luar Papua/Maluku Jan 2026). Sumber: telkomsel.com/jelajah.",
-        "reasoning": "Persentase penggunaan video Anda tinggi, sangat cocok dengan paket hiburan dan streaming."
-    },
-    "Roaming Pass": {
-        "title": "✈️ Roaming Pass — Internet RoaMAX Western 3 GB",
-        "price": "Rp 200.000",
-        "quota": "3 GB Roaming Wilayah Western",
-        "time": "3 Hari (Berlaku 24 Jam)",
-        "benefit": "Koneksi luar negeri resmi katalog RoaMAX Jan 2026 untuk wilayah Western. Sumber: assets.telkomsel.com.",
-        "reasoning": "Skor perjalanan Anda menunjukkan mobilitas tinggi antar wilayah atau luar negeri."
-    },
-    "Family Plan Offer": {
-        "title": "👨‍👩‍👧 Family Plan — Kuota Keluarga Lite",
-        "price": "Rp 150.000",
-        "quota": "20 GB Internet + 5 GB Entertainment (s.d. 6 anggota)",
-        "time": "30 Hari (Berlaku 24 Jam)",
-        "benefit": "Berbagi kuota bersama hingga 6 anggota keluarga. Sumber: telkomsel.com/paket/kuotakeluarga.",
-        "reasoning": "Karakteristik penggunaan bulanan Anda ideal untuk pengelolaan paket kolektif keluarga."
-    },
-    "Voice Bundle": {
-        "title": "📞 Voice Bundle — SurpriseDeal Nelpon 1000 Menit",
-        "price": "Rp 16.000",
-        "quota": "1.000 Menit Telepon ke Semua Operator",
-        "time": "30 Hari (Berlaku 24 Jam)",
-        "benefit": "Promo SIMPATI Jan 2026 untuk kebutuhan panggilan intensif semua operator. Sumber: telkomsel.com/jelajah.",
-        "reasoning": "Durasi panggilan rata-rata Anda lebih dominan dibandingkan penggunaan data seluler."
-    }
-}
-
+# --- 3. PEMETAAN LABEL MODEL -> KATEGORI DI CSV KATALOG ---
 labels_mapping = {
     0: "Data Booster",
     1: "Device Upgrade Offer",
@@ -256,6 +189,150 @@ labels_mapping = {
     8: "Voice Bundle"
 }
 
+model_to_csv_offer = {
+    "General Offer": "General Offer",
+    "Device Upgrade Offer": "Device Upgrade",
+    "Data Booster": "Data Booster",
+    "Retention Offer": "Retention Offer",
+    "Top-up Promo": "Upgrade Offer",
+    "Streaming Partner Pack": "Video Bundle",
+    "Roaming Pass": "Roaming Pass",
+    "Family Plan Offer": "Family Plan",
+    "Voice Bundle": "Voice Bundle"
+}
+
+# Fallback statis (menggunakan varian paling dasar/kecil dari CSV)
+package_details = {
+    "General Offer": {
+        "title": "🎁 General Offer — Super Seru 6 GB (14 Hari)",
+        "price": "Rp 25.000",
+        "quota": "6 GB",
+        "time": "14 Hari (Berlaku 24 Jam)",
+        "benefit": "Kuota internet 6 GB (harga UMB Rp25.000; outlet Rp23.999). Sumber: telkomsel.com/promo/ssdikotamu.",
+        "reasoning": "Pola penggunaan data dan pengeluaran bulanan Anda berada pada kategori reguler."
+    },
+    "Device Upgrade Offer": {
+        "title": "📱 Device Upgrade Offer — Halo Optima Bundling (73 GB/bln)",
+        "price": "Rp 255.000",
+        "quota": "73 GB / bulan (Promo Bundling Device 6 Bulan)",
+        "time": "180 Hari (Berlaku 24 Jam)",
+        "benefit": "Promo bundling device 6 bulan Rp 255.000 (harga normal Rp 666.000). Sumber: telkomsel.com/bundling.",
+        "reasoning": "Merek perangkat dan tingkat pengeluaran bulanan Anda memenuhi kriteria program bundling perangkat."
+    },
+    "Data Booster": {
+        "title": "⚡ Data Booster — Kuota Ketengan 500 MB",
+        "price": "Rp 4.000",
+        "quota": "0.5 GB (500 MB)",
+        "time": "1 Hari (Harian)",
+        "benefit": "Kuota khusus 1 aplikasi selama 1 hari (perkiraan tarif umum). Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Penggunaan data Anda rendah atau membutuhkan tambahan kuota harian yang paling hemat."
+    },
+    "Retention Offer": {
+        "title": "🤝 Retention Offer — Combo SAKTI 25 GB",
+        "price": "Rp 68.000",
+        "quota": "25 GB (15 GB Internet + 10 GB App + 75 mnt Nelpon + 400 SMS)",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Paket lengkap retensi pelanggan dengan kuota kombinasi. Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Berdasarkan riwayat keluhan dan pola penggunaan, Anda layak mendapatkan penawaran loyalitas khusus."
+    },
+    "Top-up Promo": {
+        "title": "💳 Upgrade Offer — Super Seru 65 GB (28 Hari)",
+        "price": "Rp 100.000",
+        "quota": "65 GB + 300 menit sesama Telkomsel",
+        "time": "28 Hari (Berlaku 24 Jam)",
+        "benefit": "Opsi upgrade kuota besar bernilai tinggi (outlet Rp 96.999). Sumber: telkomsel.com/promo/ssdikotamu.",
+        "reasoning": "Frekuensi isi ulang dan tingkat pemakaian Anda cocok untuk upgrade ke paket berkapasitas lebih besar."
+    },
+    "Streaming Partner Pack": {
+        "title": "🎬 Video Bundle — MAXStream 6 GB",
+        "price": "Rp 15.000",
+        "quota": "6 GB kuota MAXStream",
+        "time": "7 Hari (Berlaku 24 Jam)",
+        "benefit": "6 GB kuota MAXStream + langganan video premium 7 hari. Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Persentase penggunaan video Anda sesuai dengan paket hiburan dan streaming hemat."
+    },
+    "Roaming Pass": {
+        "title": "✈️ Roaming Pass — Internet RoaMAX Western 3 GB",
+        "price": "Rp 200.000",
+        "quota": "3 GB Roaming Wilayah Western",
+        "time": "3 Hari (Berlaku 24 Jam)",
+        "benefit": "Koneksi luar negeri resmi katalog RoaMAX Jan 2026 untuk wilayah Western. Sumber: assets.telkomsel.com.",
+        "reasoning": "Skor perjalanan Anda menunjukkan mobilitas tinggi antar wilayah atau luar negeri."
+    },
+    "Family Plan Offer": {
+        "title": "👨‍👩‍👧 Family Plan — Kuota Keluarga Lite",
+        "price": "Rp 150.000",
+        "quota": "25 GB (20 GB Internet + 5 GB Entertainment, s.d. 6 anggota)",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "Berbagi kuota bersama hingga 6 anggota keluarga. Sumber: telkomsel.com/paket/kuotakeluarga.",
+        "reasoning": "Karakteristik penggunaan bulanan Anda ideal untuk pengelolaan paket kolektif keluarga."
+    },
+    "Voice Bundle": {
+        "title": "📞 Voice Bundle — SurpriseDeal Nelpon 300 Menit",
+        "price": "Rp 5.000",
+        "quota": "300 Menit Telepon ke Semua Operator",
+        "time": "30 Hari (Berlaku 24 Jam)",
+        "benefit": "300 mnt semua operator (promo SIMPATI Jan 2026). Sumber: telkomsel.com/jelajah.",
+        "reasoning": "Durasi panggilan rata-rata Anda lebih dominan dibandingkan penggunaan data seluler."
+    }
+}
+
+emoji_map = {
+    "General Offer": "🎁",
+    "Device Upgrade Offer": "📱",
+    "Data Booster": "⚡",
+    "Retention Offer": "🤝",
+    "Top-up Promo": "💳",
+    "Streaming Partner Pack": "🎬",
+    "Roaming Pass": "✈️",
+    "Family Plan Offer": "👨‍👩‍👧",
+    "Voice Bundle": "📞"
+}
+
+def pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb):
+    """
+    Memilih paket dari katalog_telkomsel_indonesia_2026.csv yang harga & kuotanya
+    PALING SESUAI dengan inputan user (bukan 1 paket statis).
+    """
+    base = package_details.get(pkg_name, package_details["General Offer"]).copy()
+    if catalog_df.empty:
+        return base
+
+    csv_target = model_to_csv_offer.get(pkg_name, pkg_name)
+    subset = catalog_df[catalog_df["target_offer"] == csv_target].copy()
+    if subset.empty:
+        return base
+
+    # Hitung jarak terhadap pengeluaran bulanan (prioritas utama) & pemakaian data (GB)
+    target_spend = max(float(monthly_spend), 0.0)
+    target_gb = max(float(avg_data_usage_gb), 0.0)
+
+    subset["price_diff"] = (subset["harga"].astype(float) - target_spend).abs()
+    subset["gb_diff"] = (subset["volume_kuota_gb"].astype(float) - target_gb).abs()
+    # Normalisasi skor jarak sederhana: Rp 10.000 ~ 5 GB
+    subset["match_score"] = (subset["price_diff"] / 10000.0) + (subset["gb_diff"] / 5.0)
+
+    # Jika input serba 0 / sangat kecil, selalu ambil harga termurah
+    if target_spend <= 15000 and target_gb <= 2.0:
+        chosen = subset.sort_values(by=["harga", "volume_kuota_gb"], ascending=[True, True]).iloc[0]
+    else:
+        chosen = subset.sort_values(by=["match_score", "harga"], ascending=[True, True]).iloc[0]
+
+    icon = emoji_map.get(pkg_name, "📦")
+    harga_fmt = f"Rp {int(chosen['harga']):,}".replace(",", ".")
+    kuota_val = float(chosen["volume_kuota_gb"])
+    kuota_str = f"{kuota_val:g} GB" if kuota_val > 0 else "Khusus Telepon / Menit"
+    masa_str = f"{int(chosen['masa_aktif'])} Hari ({chosen['tipe_waktu']})"
+
+    return {
+        "title": f"{icon} {csv_target} — {chosen['nama_paket']}",
+        "price": harga_fmt,
+        "quota": kuota_str,
+        "time": masa_str,
+        "benefit": f"{chosen['keunggulan']} (Sumber: {chosen['sumber_data']})",
+        "reasoning": f"Dipilih otomatis dari katalog Telkomsel karena paling sesuai dengan pengeluaran Rp {int(target_spend):,}".replace(",", ".") + f" & penggunaan {target_gb:g} GB Anda."
+    }
+
 # --- FUNGSI PREDIKSI & TAMPILKAN HASIL ---
 def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_usage, avg_call_duration, sms_freq, monthly_spend, topup_freq, travel_score, complaint_count, customer_id="BARU"):
     if onnx_session is None:
@@ -264,12 +341,18 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
 
     anomalies = []
     if monthly_spend < 10000:
-        anomalies.append("💰 Pengeluaran bulanan (Monthly Expenses) terlalu kecil dari batas wajar normal.")
+        anomalies.append("💰 Pengeluaran bulanan (Monthly Expenses) sangat kecil / Rp 0.")
     if avg_data_usage_gb == 0 and pct_video_usage > 0:
         anomalies.append("📊 Penggunaan data 0 GB tetapi persentase video tinggi (tidak konsisten).")
 
+    is_ultra_low = (
+        float(monthly_spend) <= 15000
+        and float(avg_data_usage_gb) <= 2.0
+        and float(travel_score) <= 0.2
+    )
+
     if anomalies:
-        st.warning("⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n" + "\n".join([f"- {a}" for a in anomalies]) + "\n\n_Sistem melakukan penyesuaian otomatis (clipping) pada batas wajar agar hasil prediksi tetap optimal._")
+        st.warning("⚠️ **Catatan Sistem (Deteksi Nilai Ekstrem/Anomali):**\n" + "\n".join([f"- {a}" for a in anomalies]) + "\n\n_Sistem otomatis menyesuaikan pencocokan katalog ke paket paling kecil & terjangkau._")
 
     safe_monthly_spend = max(float(monthly_spend), 10000.0)
     safe_data_usage = max(float(avg_data_usage_gb), 0.5)
@@ -298,25 +381,34 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     else:
         sorted_classes = sorted([(i, prob) for i, prob in enumerate(raw_probs)], key=lambda x: x[1], reverse=True)
 
-    top_5_recommendations = sorted_classes[:5]
+    # Konversi ke list (pkg_name, prob)
+    ranked_list = []
+    for class_key, prob in sorted_classes:
+        if isinstance(class_key, str):
+            p_name = class_key if class_key in package_details else "General Offer"
+        else:
+            p_name = labels_mapping.get(int(class_key), "General Offer")
+        ranked_list.append((p_name, float(prob)))
+
+    # Jika input serba 0 / sangat rendah, pastikan paket hemat/kecil diprioritaskan di atas
+    if is_ultra_low:
+        low_priority = {"Data Booster": 0, "Voice Bundle": 1, "Streaming Partner Pack": 2, "General Offer": 3}
+        ranked_list.sort(key=lambda x: (low_priority.get(x[0], 9), -x[1]))
+
+    top_5_recommendations = ranked_list[:5]
 
     # Simpan rekomendasi peringkat #1 ke database SQLite
-    top1_key, top1_prob = top_5_recommendations[0]
-    if isinstance(top1_key, str):
-        top1_pkg_name = top1_key if top1_key in package_details else "General Offer"
-    else:
-        top1_pkg_name = labels_mapping.get(int(top1_key), "General Offer")
-
+    top1_pkg_name, top1_prob = top_5_recommendations[0]
     try:
         save_prediction(
             customer_id=customer_id,
             plan_type=plan_type,
             device_brand=brand_device,
-            avg_data_usage_gb=safe_data_usage,
+            avg_data_usage_gb=float(avg_data_usage_gb),
             pct_video_usage=normalized_video_usage,
             avg_call_duration=avg_call_duration,
             sms_freq=sms_freq,
-            monthly_spend=safe_monthly_spend,
+            monthly_spend=float(monthly_spend),
             topup_freq=topup_freq,
             travel_score=travel_score,
             complaint_count=complaint_count,
@@ -329,12 +421,8 @@ def predict_and_display(plan_type, brand_device, avg_data_usage_gb, pct_video_us
     st.success("Analisis Berhasil Dilakukan!")
     st.markdown("### 🏆 Top-5 Rekomendasi Paket untuk Anda")
 
-    for rank, (class_key, prob) in enumerate(top_5_recommendations, 1):
-        if isinstance(class_key, str):
-            pkg_name = class_key if class_key in package_details else "General Offer"
-        else:
-            pkg_name = labels_mapping.get(int(class_key), "General Offer")
-        details = package_details.get(pkg_name, package_details["General Offer"])
+    for rank, (pkg_name, prob) in enumerate(top_5_recommendations, 1):
+        details = pick_best_package(pkg_name, monthly_spend, avg_data_usage_gb)
 
         st.markdown(f"""
             <div class="matchify-card">
